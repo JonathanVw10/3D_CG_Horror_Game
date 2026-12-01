@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 
+// USER
 function buatKubus(scene, warna, x, y, z) {
   const geometry = new THREE.BoxGeometry(1.5, 1.5, 1.5);
   const material = new THREE.MeshStandardMaterial({ color: warna });
@@ -9,6 +10,7 @@ function buatKubus(scene, warna, x, y, z) {
   return mesh;
 }
 
+// USER
 export function buildDemoScene(scene) {
   // Cahaya dasar
   const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);

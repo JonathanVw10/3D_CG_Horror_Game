@@ -1,5 +1,4 @@
-// Konfigurasi utama proyek (mudah diubah dari satu tempat)
-
+// USER
 export const CAMERA_CONFIG = {
   fov: 75,
   near: 0.1,
@@ -7,11 +6,13 @@ export const CAMERA_CONFIG = {
   eyeHeight: 1.6,
 };
 
+// USER
 export const MOUSE_CONFIG = {
   sensitivity: 0.002,
   maxPitch: Math.PI / 2 - 0.05, // ~85 derajat agar kamera tidak terbalik
 };
 
+//USER
 export const SCENE_CONFIG = {
   backgroundColor: 0x181c22,
 };

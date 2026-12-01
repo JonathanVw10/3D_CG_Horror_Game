@@ -1,3 +1,4 @@
+// USER
 import {
   createScene,
   createCamera,
@@ -7,6 +8,8 @@ import {
 import { buildDemoScene } from './world/demoScene.js';
 import { setupFppMouseLook } from './player/fppCamera.js';
 
+// AIFIX - Kenapa error dan layar menjadi hitam agak nge glitch, di console ada
+//         kesalahan pada WebGPU
 async function startApp() {
   const scene = createScene();
   const camera = createCamera();
