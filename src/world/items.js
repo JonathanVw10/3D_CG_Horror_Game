@@ -1,0 +1,155 @@
+// AIGEN - Loader model 3D (.glb) untuk item kunci, baterai, dan crowbar
+import * as THREE from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { ITEM_CONFIGS, PLAYER_CONFIG } from '../config.js';
+import { normalizeModel } from './modelUtils.js';
+
+/**
+ * Membuat meja/pedestal sederhana tempat item diletakkan agar terlihat jelas.
+ */
+function createPedestal(scene, config) {
+  const height = config.pedestalHeight ?? 0.85;
+  const geo = new THREE.CylinderGeometry(0.28, 0.34, height, 16);
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x2a303a,
+    roughness: 0.85,
+    metalness: 0.15,
+  });
+  const pedestal = new THREE.Mesh(geo, mat);
+  pedestal.position.set(config.position.x, height / 2, config.position.z);
+  scene.add(pedestal);
+  return pedestal;
+}
+
+/**
+ * Memuat seluruh model 3D kunci & baterai ke dalam scene.
+ */
+export async function loadGameItems(scene, onProgress) {
+  const loader = new GLTFLoader();
+  const items = [];
+  const hitboxes = [];
+  const raycaster = new THREE.Raycaster();
+  const screenCenter = new THREE.Vector2(0, 0);
+
+  // Cahaya khusus di area item agar detail logam kunci & baterai terlihat
+  const itemSpotLight = new THREE.PointLight(0xfff1d6, 3.5, 10, 1.5);
+  itemSpotLight.position.set(0, 2.4, -3.0);
+  scene.add(itemSpotLight);
+
+  let loadedCount = 0;
+
+  const loadTasks = ITEM_CONFIGS.map(async (config) => {
+    createPedestal(scene, config);
+
+    const gltf = await loader.loadAsync(config.path);
+    const modelGroup = normalizeModel(
+      gltf.scene,
+      config.targetSize,
+      config.rotation
+    );
+
+    const container = new THREE.Group();
+    container.position.set(
+      config.position.x,
+      config.position.y,
+      config.position.z
+    );
+    container.add(modelGroup);
+
+    // Hitbox transparan agar item tipis seperti kunci tetap mudah diarahkan crosshair
+    const hitboxGeo = new THREE.SphereGeometry(0.32, 8, 8);
+    const hitboxMat = new THREE.MeshBasicMaterial({ visible: false });
+    const hitbox = new THREE.Mesh(hitboxGeo, hitboxMat);
+    container.add(hitbox);
+
+    // Cahaya aksen tipis di sekitar masing-masing item
+    const glowLight = new THREE.PointLight(config.glowColor, 0.7, 2.0, 2);
+    glowLight.position.set(0, 0.15, 0);
+    container.add(glowLight);
+
+    scene.add(container);
+
+    const itemEntry = {
+      config,
+      container,
+      modelGroup,
+      hitbox,
+      baseY: config.position.y,
+      collected: false,
+    };
+
+    hitbox.userData.itemEntry = itemEntry;
+    items.push(itemEntry);
+    hitboxes.push(hitbox);
+
+    loadedCount += 1;
+    if (onProgress) {
+      onProgress(loadedCount, ITEM_CONFIGS.length);
+    }
+  });
+
+  await Promise.all(loadTasks);
+
+  return {
+    items,
+
+    update(elapsedSeconds) {
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i];
+        if (item.collected) continue;
+
+        item.modelGroup.rotation.y = elapsedSeconds * 1.1 + i * 0.9;
+        item.container.position.y =
+          item.baseY + Math.sin(elapsedSeconds * 2.2 + i) * 0.04;
+      }
+    },
+
+    findTargetItem(camera) {
+      raycaster.setFromCamera(screenCenter, camera);
+      raycaster.far = PLAYER_CONFIG.interactDistance;
+
+      const hits = raycaster.intersectObjects(hitboxes, false);
+      for (const hit of hits) {
+        const entry = hit.object.userData.itemEntry;
+        if (entry && !entry.collected) {
+          return entry;
+        }
+      }
+
+      // Fallback jarak dekat: jika pemain berdiri tepat di depan item dan menghadap ke arahnya
+      const camForward = new THREE.Vector3();
+      camera.getWorldDirection(camForward);
+      camForward.y = 0;
+      if (camForward.lengthSq() > 0) camForward.normalize();
+
+      let closestItem = null;
+      let closestDist = 2.1;
+
+      for (const item of items) {
+        if (item.collected) continue;
+        const toItem = new THREE.Vector3().subVectors(
+          item.container.position,
+          camera.position
+        );
+        const horizontalDist = Math.hypot(toItem.x, toItem.z);
+        if (horizontalDist > closestDist || horizontalDist < 0.01) continue;
+
+        const flatDir = new THREE.Vector3(toItem.x, 0, toItem.z).normalize();
+        if (camForward.dot(flatDir) >= 0.72) {
+          closestDist = horizontalDist;
+          closestItem = item;
+        }
+      }
+
+      return closestItem;
+    },
+
+    collectItem(item) {
+      if (!item || item.collected) return false;
+      item.collected = true;
+      item.container.visible = false;
+      scene.remove(item.container);
+      return true;
+    },
+  };
+}

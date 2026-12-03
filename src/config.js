@@ -16,3 +16,84 @@ export const MOUSE_CONFIG = {
 export const SCENE_CONFIG = {
   backgroundColor: 0x181c22,
 };
+
+// AIGEN - Konfigurasi pergerakan & interaksi pemain
+export const PLAYER_CONFIG = {
+  moveSpeed: 4.5,
+  interactDistance: 3.5,
+};
+
+// AIGEN - Konfigurasi aset model 3D (.glb) untuk kunci, baterai, dan crowbar
+export const ITEM_CONFIGS = [
+  {
+    id: 'crowbar',
+    type: 'crowbar',
+    label: 'Crowbar',
+    path: './assets/models/crowbar.glb',
+    targetSize: 0.7,
+    position: { x: -1.85, y: 1.42, z: -2.6 },
+    rotation: { x: 0.15, y: 0.3, z: -0.45 },
+    pedestalHeight: 1.05,
+    glowColor: 0xef4444,
+  },
+  {
+    id: 'old_key',
+    type: 'key',
+    label: 'Old Key',
+    path: './assets/models/old_key.glb',
+    targetSize: 0.45,
+    position: { x: -2.75, y: 1.36, z: -3.2 },
+    pedestalHeight: 1.05,
+    glowColor: 0xaab4c2,
+  },
+  {
+    id: 'old_gold_key',
+    type: 'key',
+    label: 'Old Gold Key',
+    path: './assets/models/old_gold_key.glb',
+    targetSize: 0.5,
+    position: { x: 1.85, y: 1.36, z: -2.6 },
+    pedestalHeight: 1.05,
+    glowColor: 0xffd166,
+  },
+  {
+    id: 'key',
+    type: 'key',
+    label: 'Iron Key',
+    path: './assets/models/key.glb',
+    targetSize: 0.5,
+    position: { x: 2.65, y: 1.4, z: -3.1 },
+    pedestalHeight: 1.05,
+    glowColor: 0x93c5fd,
+  },
+  {
+    id: 'battery',
+    type: 'battery',
+    label: 'Baterai',
+    path: './assets/models/battery_low_poly.glb',
+    targetSize: 0.35,
+    position: { x: 3.25, y: 1.34, z: -3.6 },
+    rotation: { x: 0, y: 0, z: Math.PI },
+    pedestalHeight: 1.05,
+    glowColor: 0x4ade80,
+  },
+];
+
+// AIGEN - Konfigurasi dua tembok, papan penghalang, dan 4 paku
+export const BARRICADE_CONFIG = {
+  plankPath: './assets/models/psx_planks.glb',
+  nailPath: './assets/models/nail.glb',
+  doorZ: -5.0,
+  doorHalfWidth: 0.78,
+  wallWidth: 4.2,
+  wallHeight: 3.2,
+  wallDepth: 0.35,
+  plankScale: 0.95,
+  nailSize: 0.24,
+  nailOffsets: [
+    { x: -0.79, y: 0.91, z: 0.188 },
+    { x: -0.8, y: 1.72, z: 0.188 },
+    { x: 0.82, y: 0.57, z: 0.125 },
+    { x: 0.77, y: 1.64, z: 0.188 },
+  ],
+};
