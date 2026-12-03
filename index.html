@@ -5,18 +5,86 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>3D Letnal Company — FPP</title>
   <style>
-    body { margin: 0; overflow: hidden; background: #111; }
+    body { margin: 0; overflow: hidden; background: #111; font-family: system-ui, -apple-system, sans-serif; }
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      margin: -4px 0 0 -4px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.75);
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.8);
+      pointer-events: none;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+    #crosshair.active {
+      transform: scale(1.6);
+      background: #ffd166;
+    }
+    #interact-prompt {
+      position: fixed;
+      top: calc(50% + 22px);
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 12px;
+      border-radius: 6px;
+      background: rgba(12, 14, 18, 0.82);
+      border: 1px solid rgba(255, 209, 102, 0.45);
+      color: #f8f9fa;
+      font-size: 13px;
+      letter-spacing: 0.3px;
+      pointer-events: none;
+      display: none;
+    }
+    #hud {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: rgba(10, 12, 16, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      font-size: 13px;
+      line-height: 1.5;
+      pointer-events: none;
+      min-width: 210px;
+    }
+    #hud .title {
+      font-weight: 700;
+      color: #ffd166;
+      margin-bottom: 4px;
+    }
+    #hud .controls {
+      margin-top: 6px;
+      font-size: 11px;
+      color: #94a3b8;
+    }
   </style>
   <script type="importmap">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.183.0/build/three.webgpu.js",
-        "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.183.0/build/three.webgpu.js"
+        "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.183.0/build/three.webgpu.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.183.0/examples/jsm/"
       }
     }
   </script>
 </head>
 <body>
+  <div id="crosshair"></div>
+  <div id="interact-prompt"></div>
+  <div id="hud">
+    <div class="title">Inventori &amp; Progres</div>
+    <div id="hud-crowbar">Crowbar: Belum diambil</div>
+    <div id="hud-plank">Pintu Papan: 4 paku terpasang</div>
+    <div id="hud-keys">Kunci: 0 / 3</div>
+    <div id="hud-battery">Baterai: 0 / 1</div>
+    <div id="hud-loading" style="color: #93c5fd;">Memuat model 3D...</div>
+    <div class="controls">Klik layar: Look &bull; WASD: Jalan &bull; E / Klik: Ambil / Cabut Paku</div>
+  </div>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>
