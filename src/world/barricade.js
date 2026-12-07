@@ -1,12 +1,10 @@
-// AIGEN - Dua tembok pembatas dengan pintu berpalang papan kayu & 4 paku yang bisa dicabut crowbar
+//ai Modify - Modifikasi game agar ada dua tembok dengan papan plank terpasang dan 4 paku yang bisa dicabut pakai crowbar
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BARRICADE_CONFIG, PLAYER_CONFIG } from '../config.js';
 import { normalizeModel } from './modelUtils.js';
 
-/**
- * Membangun dua tembok di kiri dan kanan celah pintu.
- */
+//ai Modify - Buatkan dua tembok kiri dan kanan dengan celah pintu di tengah serta penghalang agar tidak bisa ditembus
 function buildWalls(scene) {
   const { doorZ, doorHalfWidth, wallWidth, wallHeight, wallDepth } =
     BARRICADE_CONFIG;
@@ -53,9 +51,7 @@ function buildWalls(scene) {
   return wallColliders;
 }
 
-/**
- * Memuat papan penghalang (psx_planks.glb) dan 4 paku (nail.glb) di celah kedua tembok.
- */
+//ai Modify - Pasang papan plank menempel di celah dua tembok dan tancapkan 4 paku di sudut-sudut papannya
 export async function loadBarricade(scene) {
   const wallColliders = buildWalls(scene);
   const loader = new GLTFLoader();
@@ -151,10 +147,12 @@ export async function loadBarricade(scene) {
   const screenCenter = new THREE.Vector2(0, 0);
   const highlightVec = new THREE.Vector3();
 
+  //ai Modify - Ambil paku berikutnya yang masih menempel di papan
   function getNextNailed() {
     return nails.find((n) => n.state === 'nailed') || null;
   }
 
+  //ai Modify - Hitung sisa paku yang masih terpasang di papan
   function getRemainingCount() {
     return nails.filter((n) => n.state === 'nailed').length;
   }
@@ -164,14 +162,17 @@ export async function loadBarricade(scene) {
 
     getRemainingNails: getRemainingCount,
 
+    //ai Modify - Hitung jumlah paku yang sudah berhasil dicabut
     getPulledCount() {
       return nails.length - getRemainingCount();
     },
 
+    //ai Modify - Cek apakah pintu papan sudah terbuka setelah paku dicabut
     isOpen() {
       return plankState !== 'mounted';
     },
 
+    //ai Modify - Blokir jalan di celah tembok selama papan masih terpasang dan buka jalannya setelah papan jatuh
     getColliders() {
       if (plankState === 'mounted') {
         return [...wallColliders, doorCollider];
@@ -179,6 +180,7 @@ export async function loadBarricade(scene) {
       return wallColliders;
     },
 
+    //ai Modify - Deteksi saat crowbar/crosshair diarahkan ke paku atau papan plank
     findTarget(camera) {
       if (plankState !== 'mounted') return null;
 
@@ -222,6 +224,7 @@ export async function loadBarricade(scene) {
       return null;
     },
 
+    //ai Modify - Cabut paku satu per satu dan jatuhkan papan plank setelah ke-4 paku tercabut
     pullNail(nailEntry) {
       if (!nailEntry || nailEntry.state !== 'nailed') return false;
       nailEntry.state = 'pulling';
@@ -235,6 +238,7 @@ export async function loadBarricade(scene) {
       return true;
     },
 
+    //ai Modify - Perbesar sedikit paku yang sedang dibidik crowbar agar terlihat interaktif
     setHighlightedNail(targetNail) {
       for (const nail of nails) {
         if (nail.state !== 'nailed') continue;
@@ -244,6 +248,7 @@ export async function loadBarricade(scene) {
       }
     },
 
+    //ai Modify - Animasikan paku tertarik keluar lalu jatuh, dan jatuhkan papan ke lantai saat 4 paku habis
     update(deltaSeconds) {
       // Animasi paku dicabut keluar lalu jatuh ke lantai
       for (const nail of nails) {

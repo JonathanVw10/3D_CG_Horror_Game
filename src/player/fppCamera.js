@@ -1,4 +1,5 @@
 // USER
+//ai Modify - Import THREE dan config pemain untuk gerak jalan WASD dan crowbar di kamera FPP
 import * as THREE from 'three/webgpu';
 import { MOUSE_CONFIG, PLAYER_CONFIG } from '../config.js';
 
@@ -7,9 +8,11 @@ export function setupFppMouseLook(camera, canvas) {
   let yaw = 0;    // Gerakan Horizontal (Kiri-Kanan)
   let pitch = 0;  // Gerakan Vertikal (Atas-Bawah)
   
+  //ai Modify - Tambahkan mode drag mouse agar kamera tetap bisa diputar kalau pointer lock diblokir
   let isDragging = false;
 
   // USER
+  //ai Modify - Cegah error saat klik layar di iframe/webview yang menolak pointer lock
   function onCanvasClick() {
     try {
       const lockPromise = canvas.requestPointerLock();
@@ -21,16 +24,19 @@ export function setupFppMouseLook(camera, canvas) {
     }
   }
 
+  //ai Modify - Aktifkan putar kamera saat tombol mouse ditekan
   function onMouseDown() {
     isDragging = true;
   }
 
+  //ai Modify - Matikan putar kamera drag saat tombol mouse dilepas
   function onMouseUp() {
     isDragging = false;
   }
 
   //AIGEN - Buat agar saat mouse tidak ke lock terus-menerus
   function onMouseMove(event) {
+    //ai Modify - Izinkan putar kamera baik lewat pointer lock maupun drag mouse
     if (document.pointerLockElement !== canvas && !isDragging) {
       return;
     }
@@ -46,12 +52,13 @@ export function setupFppMouseLook(camera, canvas) {
   }
   // USER
   canvas.addEventListener('click', onCanvasClick);
+  //ai Modify - Hubungkan event mouse down/up untuk fallback drag kamera
   canvas.addEventListener('mousedown', onMouseDown);
   window.addEventListener('mouseup', onMouseUp);
   window.addEventListener('mousemove', onMouseMove);
 }
 
-// AIGEN - Kontrol pergerakan FPP menggunakan WASD / tombol panah + deteksi tabrakan tembok
+//ai Modify - Tambahkan kontrol jalan FPP pakai WASD/panah yang tertahan saat menabrak tembok atau papan
 export function setupFppMovement(camera, getColliders) {
   const keys = new Set();
   const forward = new THREE.Vector3();
@@ -60,6 +67,7 @@ export function setupFppMovement(camera, getColliders) {
   const upAxis = new THREE.Vector3(0, 1, 0);
   const playerRadius = 0.35;
 
+  //ai Modify - Cek tabrakan pemain dengan kotak collider tembok dan pintu papan
   function collidesAt(x, z) {
     if (!getColliders) return false;
     const colliders = getColliders();
@@ -76,10 +84,12 @@ export function setupFppMovement(camera, getColliders) {
     return false;
   }
 
+  //ai Modify - Deteksi tombol jalan yang ditekan pemain
   function onKeyDown(event) {
     keys.add(event.code);
   }
 
+  //ai Modify - Hapus status tombol saat dilepas pemain
   function onKeyUp(event) {
     keys.delete(event.code);
   }
@@ -87,6 +97,7 @@ export function setupFppMovement(camera, getColliders) {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
 
+  //ai Modify - Gerakkan kamera tiap frame dan geser halus di sepanjang tembok kalau menabrak
   return function updateMovement(deltaSeconds) {
     const forwardInput =
       (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) -
@@ -132,7 +143,7 @@ export function setupFppMovement(camera, getColliders) {
   };
 }
 
-// AIGEN - Pasang model crowbar di sudut tangan kanan kamera FPP dengan animasi mencabut
+//ai Modify - Pasang model 3D crowbar di tangan kanan kamera FPP setelah pemain mengambil crowbar
 export function attachCrowbarToCamera(camera, crowbarModel) {
   const handPivot = new THREE.Group();
   const basePos = new THREE.Vector3(0.34, -0.28, -0.56);
@@ -151,10 +162,12 @@ export function attachCrowbarToCamera(camera, crowbarModel) {
   let isSwinging = false;
 
   return {
+    //ai Modify - Mainkan animasi ayunan crowbar saat mencabut paku
     swing() {
       swingProgress = 0;
       isSwinging = true;
     },
+    //ai Modify - Gerakkan crowbar di tangan secara halus dan ayunkan saat mencabut paku
     update(deltaSeconds, elapsedSeconds) {
       let swingOffsetZ = 0;
       let swingPitch = 0;

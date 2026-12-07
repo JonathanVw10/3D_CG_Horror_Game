@@ -17,13 +17,13 @@ export const SCENE_CONFIG = {
   backgroundColor: 0x181c22,
 };
 
-// AIGEN - Konfigurasi pergerakan & interaksi pemain
+//ai Modify - Tambahkan konfigurasi kecepatan jalan pemain dan jarak jangkauan interaksi
 export const PLAYER_CONFIG = {
   moveSpeed: 4.5,
   interactDistance: 3.5,
 };
 
-// AIGEN - Konfigurasi aset model 3D (.glb) untuk kunci, baterai, dan crowbar
+//ai Modify - Masukkan daftar model 3D crowbar, 3 kunci, dan baterai beserta posisi, skala, dan rotasinya
 export const ITEM_CONFIGS = [
   {
     id: 'crowbar',
@@ -79,7 +79,7 @@ export const ITEM_CONFIGS = [
   },
 ];
 
-// AIGEN - Konfigurasi dua tembok, papan penghalang, dan 4 paku
+//ai Modify - Tambahkan konfigurasi dua tembok, papan plank yang terpasang di celahnya, dan posisi 4 paku
 export const BARRICADE_CONFIG = {
   plankPath: './assets/models/psx_planks.glb',
   nailPath: './assets/models/nail.glb',

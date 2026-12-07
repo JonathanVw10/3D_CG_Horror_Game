@@ -1,12 +1,10 @@
-// AIGEN - Loader model 3D (.glb) untuk item kunci, baterai, dan crowbar
+//ai Modify - Buatkan sistem untuk memasukkan model 3D kunci, baterai, dan crowbar ke dalam game
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ITEM_CONFIGS, PLAYER_CONFIG } from '../config.js';
 import { normalizeModel } from './modelUtils.js';
 
-/**
- * Membuat meja/pedestal sederhana tempat item diletakkan agar terlihat jelas.
- */
+//ai Modify - Buatkan pedestal penyangga untuk menaruh setiap item 3D agar terlihat jelas
 function createPedestal(scene, config) {
   const height = config.pedestalHeight ?? 0.85;
   const geo = new THREE.CylinderGeometry(0.28, 0.34, height, 16);
@@ -21,9 +19,7 @@ function createPedestal(scene, config) {
   return pedestal;
 }
 
-/**
- * Memuat seluruh model 3D kunci & baterai ke dalam scene.
- */
+//ai Modify - Muat semua model 3D item .glb ke scene lengkap dengan cahaya sorot dan hitbox pengambilan
 export async function loadGameItems(scene, onProgress) {
   const loader = new GLTFLoader();
   const items = [];
@@ -93,6 +89,7 @@ export async function loadGameItems(scene, onProgress) {
   return {
     items,
 
+    //ai Modify - Buat item berputar dan melayang pelan di atas pedestal sebelum diambil
     update(elapsedSeconds) {
       for (let i = 0; i < items.length; i += 1) {
         const item = items[i];
@@ -104,6 +101,7 @@ export async function loadGameItems(scene, onProgress) {
       }
     },
 
+    //ai Modify - Deteksi item yang dibidik crosshair atau saat pemain berdiri dekat di depannya
     findTargetItem(camera) {
       raycaster.setFromCamera(screenCenter, camera);
       raycaster.far = PLAYER_CONFIG.interactDistance;
@@ -144,6 +142,7 @@ export async function loadGameItems(scene, onProgress) {
       return closestItem;
     },
 
+    //ai Modify - Hilangkan item dari scene saat pemain mengambilnya
     collectItem(item) {
       if (!item || item.collected) return false;
       item.collected = true;
