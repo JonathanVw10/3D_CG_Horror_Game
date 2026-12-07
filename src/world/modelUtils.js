@@ -1,9 +1,7 @@
-// AIGEN - Helper bersama untuk normalisasi ukuran & material model GLTF/GLB
+//ai Modify - Buatkan modul helper agar ukuran semua model 3D .glb otomatis proporsional saat masuk ke game
 import * as THREE from 'three/webgpu';
 
-/**
- * Menormalkan ukuran dan titik pusat model GLTF agar proporsional di dunia 3D.
- */
+//ai Modify - Buatkan fungsi untuk menormalkan skala, titik tengah, dan pencahayaan material PBR model 3D
 export function normalizeModel(rawModel, targetSize, initialRotation) {
   const inner = new THREE.Group();
   inner.add(rawModel);

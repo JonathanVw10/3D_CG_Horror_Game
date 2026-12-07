@@ -6,6 +6,7 @@
   <title>3D Letnal Company — FPP</title>
   <style>
     body { margin: 0; overflow: hidden; background: #111; font-family: system-ui, -apple-system, sans-serif; }
+    /* //ai Modify - Buatkan tampilan crosshair, prompt interaksi [E], dan panel HUD inventori di pojok kiri bawah */
     #crosshair {
       position: fixed;
       top: 50%;
@@ -63,6 +64,7 @@
       color: #94a3b8;
     }
   </style>
+  <!-- //ai Modify - Tambahkan importmap three/addons/ agar bisa load model 3D .glb pakai GLTFLoader -->
   <script type="importmap">
     {
       "imports": {
@@ -74,6 +76,7 @@
   </script>
 </head>
 <body>
+  <!-- //ai Modify - Tampilkan crosshair, prompt ambil/cabut paku, dan status crowbar, pintu papan, kunci, serta baterai di HUD -->
   <div id="crosshair"></div>
   <div id="interact-prompt"></div>
   <div id="hud">

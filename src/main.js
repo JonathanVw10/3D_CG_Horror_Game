@@ -6,6 +6,7 @@ import {
   setupWindowResize,
 } from './core/renderer.js';
 import { buildDemoScene } from './world/demoScene.js';
+//ai Modify - Sambungkan kontrol jalan FPP, crowbar tangan, loader item, dan barikade tembok berpapan ke main loop
 import {
   setupFppMouseLook,
   setupFppMovement,
@@ -20,9 +21,11 @@ import { ITEM_CONFIGS } from './config.js';
 async function startApp() {
   const scene = createScene();
   const camera = createCamera();
+  //ai Modify - Masukkan kamera ke scene supaya model crowbar di tangan FPP ikut ter-render
   scene.add(camera);
   const renderer = createRenderer();
 
+  //ai Modify - Simpan status kepemilikan crowbar, item, dan barikade papan
   let barricadeSystem = null;
   let itemSystem = null;
   let heldCrowbar = null;
@@ -30,6 +33,7 @@ async function startApp() {
 
   buildDemoScene(scene);
   setupFppMouseLook(camera, renderer.domElement);
+  //ai Modify - Aktifkan gerak jalan pemain sambil cek collider tembok dan papan barikade
   const updateMovement = setupFppMovement(camera, () =>
     barricadeSystem ? barricadeSystem.getColliders() : []
   );
@@ -37,7 +41,7 @@ async function startApp() {
 
   await renderer.init();
 
-  // AIGEN - Muat item (kunci, baterai, crowbar) & pintu berpalang papan + 4 paku
+  //ai Modify - Hubungkan elemen HUD inventori dan siapkan penghitung kunci serta baterai
   const crosshairEl = document.getElementById('crosshair');
   const promptEl = document.getElementById('interact-prompt');
   const hudCrowbarEl = document.getElementById('hud-crowbar');
@@ -59,6 +63,7 @@ async function startApp() {
   let currentItemTarget = null;
   let currentNailTarget = null;
 
+  //ai Modify - Perbarui tulisan status crowbar, sisa paku di papan, kunci, dan baterai di HUD
   function updateHud() {
     hudCrowbarEl.textContent = hasCrowbar
       ? 'Crowbar: Terpasang (siap cabut paku)'
@@ -85,6 +90,7 @@ async function startApp() {
 
   updateHud();
 
+  //ai Modify - Buat aksi ambil item (kunci, baterai, crowbar) dan cabut paku satu per satu pakai crowbar
   function triggerInteract() {
     if (itemSystem && currentItemTarget) {
       const picked = currentItemTarget;
@@ -112,6 +118,7 @@ async function startApp() {
     }
   }
 
+  //ai Modify - Jalankan interaksi ambil item atau cabut paku saat tekan E atau klik kiri
   window.addEventListener('keydown', (event) => {
     if (event.code === 'KeyE') {
       triggerInteract();
@@ -127,6 +134,7 @@ async function startApp() {
     }
   });
 
+  //ai Modify - Muat semua model 3D item dan barikade sekaligus sambil tampilkan progres loading di HUD
   const itemsPromise = loadGameItems(scene, (loaded, total) => {
     if (hudLoadingEl) {
       hudLoadingEl.textContent = `Memuat model 3D... (${loaded}/${total})`;
@@ -156,6 +164,7 @@ async function startApp() {
       }
     });
 
+  //ai Modify - Perbarui pergerakan, animasi item, ayunan crowbar, jatuhnya papan, dan teks prompt tiap frame
   let lastTime = performance.now();
 
   function renderFrame(now) {
