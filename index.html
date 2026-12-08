@@ -52,6 +52,71 @@
       line-height: 1.5;
       pointer-events: none;
       min-width: 210px;
+      transition: opacity 0.6s ease;
+    }
+    /* AI GEN - Indikator 4 bar untuk penggunaan flash di pojok kanan bawah */
+    #flash-bar-container {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      display: none;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(10, 12, 16, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      pointer-events: none;
+    }
+    .flash-segment {
+      width: 22px;
+      height: 12px;
+      border-radius: 3px;
+      background: #fde047;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      transition: background 0.15s ease;
+    }
+    .flash-segment.empty {
+      background: rgba(255, 255, 255, 0.12);
+    }
+    /* AI GEN - Buat hotbar 3 slot di bagian bawah tengah layar */
+    #hotbar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      padding: 8px;
+      border-radius: 8px;
+      background: rgba(10, 12, 16, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      pointer-events: none;
+    }
+    .hotbar-slot {
+      width: 58px;
+      height: 58px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.05);
+      color: #e2e8f0;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4px;
+      box-sizing: border-box;
+    }
+    .hotbar-slot.filled {
+      border-color: #ffd166;
+      background: rgba(255, 209, 102, 0.15);
+      color: #ffd166;
+      font-weight: 600;
+    }
+    /* AI GEN - Sorot slot hotbar yang sedang dipilih dengan tombol 1, 2, 3 */
+    .hotbar-slot.selected {
+      outline: 2px solid #ffffff;
+      transform: scale(1.06);
     }
     #hud .title {
       font-weight: 700;
@@ -85,9 +150,34 @@
     <div id="hud-plank">Pintu Papan: 4 paku terpasang</div>
     <div id="hud-keys">Kunci: 0 / 3</div>
     <div id="hud-battery">Baterai: 0 / 1</div>
+    <div id="hud-flash">Flashlight: Belum diambil</div>
     <div id="hud-loading" style="color: #93c5fd;">Memuat model 3D...</div>
-    <div class="controls">Klik layar: Look &bull; WASD: Jalan &bull; E / Klik: Ambil / Cabut Paku</div>
+    <div class="controls">Klik layar: Look &bull; WASD: Jalan &bull; E / Klik: Ambil / Cabut Paku &bull; F: Flash</div>
+  </div>
+  <div id="flash-bar-container">
+    <div class="flash-segment"></div>
+    <div class="flash-segment"></div>
+    <div class="flash-segment"></div>
+    <div class="flash-segment"></div>
+  </div>
+  <!-- AI GEN - Tambahkan 3 slot hotbar di bawah tengah layar -->
+  <div id="hotbar">
+    <div class="hotbar-slot"></div>
+    <div class="hotbar-slot"></div>
+    <div class="hotbar-slot"></div>
   </div>
   <script type="module" src="./src/main.js"></script>
+  <!-- AI MOD - make the guide box on the lower left dissappear after 7 seconds -->
+  <script>
+    setTimeout(() => {
+      const hud = document.getElementById('hud');
+      if (hud) {
+        hud.style.opacity = '0';
+        setTimeout(() => {
+          hud.style.display = 'none';
+        }, 600);
+      }
+    }, 7000);
+  </script>
 </body>
 </html>

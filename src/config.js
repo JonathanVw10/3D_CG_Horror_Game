@@ -77,6 +77,18 @@ export const ITEM_CONFIGS = [
     pedestalHeight: 1.05,
     glowColor: 0x4ade80,
   },
+  // AI GEN - Tambahkan item flashlight yang bisa diambil pemain
+  {
+    id: 'flashlight',
+    type: 'flashlight',
+    label: 'Flashlight',
+    path: './assets/models/flashlight.glb',
+    targetSize: 0.35,
+    position: { x: -1.0, y: 1.38, z: -2.2 },
+    rotation: { x: 0.2, y: 0.4, z: 0 },
+    pedestalHeight: 1.05,
+    glowColor: 0xfef08a,
+  },
 ];
 
 //ai Modify - Tambahkan konfigurasi dua tembok, papan plank yang terpasang di celahnya, dan posisi 4 paku
