@@ -198,3 +198,61 @@ export function attachCrowbarToCamera(camera, crowbarModel) {
     },
   };
 }
+
+// AI MOD - Sistem quick-flash pada kamera tanpa model fisik di tangan (aktif setelah mengambil item flashlight)
+export function setupFlashlight(camera) {
+  const spotLight = new THREE.SpotLight(0xfff5d6, 0, 18, Math.PI / 4.5, 0.45, 1.5);
+  spotLight.position.set(0, 0, 0);
+  spotLight.target.position.set(0, 0, -1);
+  camera.add(spotLight);
+  camera.add(spotLight.target);
+
+  const maxUses = 4;
+  let unlocked = false;
+  let uses = maxUses;
+  let flashTimer = 0;
+  let cooldownTimer = 0;
+  const flashDuration = 0.4;
+  const cooldownDuration = 0.8;
+
+  return {
+    unlock() {
+      unlocked = true;
+    },
+    isUnlocked() {
+      return unlocked;
+    },
+    triggerFlash() {
+      if (!unlocked || uses <= 0 || cooldownTimer > 0) return false;
+      uses -= 1;
+      flashTimer = flashDuration;
+      cooldownTimer = cooldownDuration;
+      return true;
+    },
+    recharge(amount = 2) {
+      uses = Math.min(maxUses, uses + amount);
+    },
+    getUses() {
+      return uses;
+    },
+    getMaxUses() {
+      return maxUses;
+    },
+    isFlashing() {
+      return flashTimer > 0;
+    },
+    update(deltaSeconds) {
+      if (flashTimer > 0) {
+        flashTimer = Math.max(0, flashTimer - deltaSeconds);
+        const ratio = flashTimer / flashDuration;
+        spotLight.intensity = ratio * 22;
+      } else {
+        spotLight.intensity = 0;
+      }
+
+      if (cooldownTimer > 0) {
+        cooldownTimer = Math.max(0, cooldownTimer - deltaSeconds);
+      }
+    },
+  };
+}

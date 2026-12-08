@@ -1,8 +1,8 @@
 //ai Modify - Buatkan sistem untuk memasukkan model 3D kunci, baterai, dan crowbar ke dalam game
 import * as THREE from 'three/webgpu';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ITEM_CONFIGS, PLAYER_CONFIG } from '../config.js';
-import { normalizeModel } from './modelUtils.js';
+// AI MOD - Gunakan model low-poly prosedural agar ringan dan sesuai gaya game horor low-res
+import { createLowPolyItem } from './lowPolyItems.js';
 
 //ai Modify - Buatkan pedestal penyangga untuk menaruh setiap item 3D agar terlihat jelas
 function createPedestal(scene, config) {
@@ -19,9 +19,8 @@ function createPedestal(scene, config) {
   return pedestal;
 }
 
-//ai Modify - Muat semua model 3D item .glb ke scene lengkap dengan cahaya sorot dan hitbox pengambilan
+//ai Modify - Muat semua model 3D item low-poly ke scene lengkap dengan cahaya sorot dan hitbox pengambilan
 export async function loadGameItems(scene, onProgress) {
-  const loader = new GLTFLoader();
   const items = [];
   const hitboxes = [];
   const raycaster = new THREE.Raycaster();
@@ -37,12 +36,8 @@ export async function loadGameItems(scene, onProgress) {
   const loadTasks = ITEM_CONFIGS.map(async (config) => {
     createPedestal(scene, config);
 
-    const gltf = await loader.loadAsync(config.path);
-    const modelGroup = normalizeModel(
-      gltf.scene,
-      config.targetSize,
-      config.rotation
-    );
+    // AI MOD - Ganti loader .glb dengan model low-poly prosedural
+    const modelGroup = createLowPolyItem(config);
 
     const container = new THREE.Group();
     container.position.set(

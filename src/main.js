@@ -11,6 +11,7 @@ import {
   setupFppMouseLook,
   setupFppMovement,
   attachCrowbarToCamera,
+  setupFlashlight,
 } from './player/fppCamera.js';
 import { loadGameItems } from './world/items.js';
 import { loadBarricade } from './world/barricade.js';
@@ -48,7 +49,15 @@ async function startApp() {
   const hudPlankEl = document.getElementById('hud-plank');
   const hudKeysEl = document.getElementById('hud-keys');
   const hudBatteryEl = document.getElementById('hud-battery');
+  const hudFlashEl = document.getElementById('hud-flash');
   const hudLoadingEl = document.getElementById('hud-loading');
+  const flashBarContainerEl = document.getElementById('flash-bar-container');
+  const flashSegments = flashBarContainerEl
+    ? Array.from(flashBarContainerEl.querySelectorAll('.flash-segment'))
+    : [];
+
+  // AI MOD - Siapkan sistem quick-flash pada kamera (aktif setelah mengambil flashlight)
+  const flashlight = setupFlashlight(camera);
 
   const totals = {
     key: ITEM_CONFIGS.filter((item) => item.type === 'key').length,
@@ -86,6 +95,22 @@ async function startApp() {
       ? `Kunci: ${inventory.keys.length} / ${totals.key} (${keyNames})`
       : `Kunci: ${inventory.keys.length} / ${totals.key}`;
     hudBatteryEl.textContent = `Baterai: ${inventory.batteries} / ${totals.battery}`;
+    if (hudFlashEl) {
+      if (flashlight.isUnlocked()) {
+        hudFlashEl.textContent = `Flashlight: ${flashlight.getUses()} / ${flashlight.getMaxUses()} (Tekan F)`;
+        hudFlashEl.style.color = flashlight.getUses() > 0 ? '#fde047' : '#f87171';
+      } else {
+        hudFlashEl.textContent = 'Flashlight: Belum diambil';
+        hudFlashEl.style.color = '#fca5a5';
+      }
+    }
+    if (flashBarContainerEl) {
+      flashBarContainerEl.style.display = flashlight.isUnlocked() ? 'flex' : 'none';
+      const uses = flashlight.getUses();
+      for (let i = 0; i < flashSegments.length; i += 1) {
+        flashSegments[i].classList.toggle('empty', i >= uses);
+      }
+    }
   }
 
   updateHud();
@@ -102,6 +127,11 @@ async function startApp() {
           inventory.keys.push(picked.config.label);
         } else if (picked.config.type === 'battery') {
           inventory.batteries += 1;
+          // AI MOD - Isi ulang 2 usage flashlight saat mengambil baterai
+          flashlight.recharge(2);
+        } else if (picked.config.type === 'flashlight') {
+          // AI GEN - Aktifkan fitur quick-flash saat pemain mengambil item flashlight
+          flashlight.unlock();
         }
         currentItemTarget = null;
         updateHud();
@@ -118,10 +148,14 @@ async function startApp() {
     }
   }
 
-  //ai Modify - Jalankan interaksi ambil item atau cabut paku saat tekan E atau klik kiri
+  //ai Modify - Jalankan interaksi ambil item atau cabut paku saat tekan E atau klik kiri, serta quick-flash saat tekan F
   window.addEventListener('keydown', (event) => {
     if (event.code === 'KeyE') {
       triggerInteract();
+    } else if (event.code === 'KeyF') {
+      if (flashlight.triggerFlash()) {
+        updateHud();
+      }
     }
   });
 
@@ -173,6 +207,7 @@ async function startApp() {
     const elapsedSeconds = now / 1000;
 
     updateMovement(deltaSeconds);
+    flashlight.update(deltaSeconds);
 
     if (heldCrowbar) {
       heldCrowbar.update(deltaSeconds, elapsedSeconds);
