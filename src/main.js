@@ -55,6 +55,8 @@ async function startApp() {
   const flashSegments = flashBarContainerEl
     ? Array.from(flashBarContainerEl.querySelectorAll('.flash-segment'))
     : [];
+  // AI GEN - Ambil elemen slot hotbar (maksimal 3 item)
+  const hotbarSlots = Array.from(document.querySelectorAll('#hotbar .hotbar-slot'));
 
   // AI MOD - Siapkan sistem quick-flash pada kamera (aktif setelah mengambil flashlight)
   const flashlight = setupFlashlight(camera);
@@ -67,7 +69,12 @@ async function startApp() {
   const inventory = {
     keys: [],
     batteries: 0,
+    // AI MOD - Simpan objek item di 3 slot hotbar (null jika kosong)
+    hotbar: [null, null, null],
   };
+
+  // AI GEN - Indeks slot hotbar yang sedang dipilih (0, 1, atau 2)
+  let selectedHotbarIndex = 0;
 
   let currentItemTarget = null;
   let currentNailTarget = null;
@@ -111,6 +118,18 @@ async function startApp() {
         flashSegments[i].classList.toggle('empty', i >= uses);
       }
     }
+    // AI MOD - Perbarui tampilan 3 slot hotbar dan sorot slot yang dipilih
+    for (let i = 0; i < hotbarSlots.length; i += 1) {
+      const item = inventory.hotbar[i];
+      if (item) {
+        hotbarSlots[i].textContent = item.config.label;
+        hotbarSlots[i].classList.add('filled');
+      } else {
+        hotbarSlots[i].textContent = '';
+        hotbarSlots[i].classList.remove('filled');
+      }
+      hotbarSlots[i].classList.toggle('selected', i === selectedHotbarIndex);
+    }
   }
 
   updateHud();
@@ -133,6 +152,13 @@ async function startApp() {
           // AI GEN - Aktifkan fitur quick-flash saat pemain mengambil item flashlight
           flashlight.unlock();
         }
+        // AI MOD - Baterai langsung dikonsumsi sehingga tidak masuk ke hotbar; item lain mengisi slot kosong pertama
+        if (picked.config.type !== 'battery') {
+          const emptyIndex = inventory.hotbar.indexOf(null);
+          if (emptyIndex !== -1) {
+            inventory.hotbar[emptyIndex] = picked;
+          }
+        }
         currentItemTarget = null;
         updateHud();
       }
@@ -148,7 +174,33 @@ async function startApp() {
     }
   }
 
-  //ai Modify - Jalankan interaksi ambil item atau cabut paku saat tekan E atau klik kiri, serta quick-flash saat tekan F
+  // AI GEN - Jatuhkan item dari slot hotbar yang dipilih tepat di bawah posisi pemain
+  function dropSelectedItem() {
+    if (!itemSystem) return;
+    const item = inventory.hotbar[selectedHotbarIndex];
+    if (!item) return;
+
+    itemSystem.dropItem(item, camera.position);
+    inventory.hotbar[selectedHotbarIndex] = null;
+
+    if (item.config.type === 'crowbar') {
+      hasCrowbar = false;
+      // AI FIX - Hapus model crowbar dari tangan pemain saat dijatuhkan
+      if (heldCrowbar) {
+        heldCrowbar.remove();
+        heldCrowbar = null;
+      }
+    } else if (item.config.type === 'flashlight') {
+      flashlight.lock();
+    } else if (item.config.type === 'key') {
+      const keyIdx = inventory.keys.indexOf(item.config.label);
+      if (keyIdx !== -1) inventory.keys.splice(keyIdx, 1);
+    }
+
+    updateHud();
+  }
+
+  //ai Modify - Jalankan interaksi ambil item (E), quick-flash (F), pilih slot hotbar (1-3), dan jatuhkan item (R)
   window.addEventListener('keydown', (event) => {
     if (event.code === 'KeyE') {
       triggerInteract();
@@ -156,6 +208,17 @@ async function startApp() {
       if (flashlight.triggerFlash()) {
         updateHud();
       }
+    } else if (event.code === 'Digit1') {
+      selectedHotbarIndex = 0;
+      updateHud();
+    } else if (event.code === 'Digit2') {
+      selectedHotbarIndex = 1;
+      updateHud();
+    } else if (event.code === 'Digit3') {
+      selectedHotbarIndex = 2;
+      updateHud();
+    } else if (event.code === 'KeyR') {
+      dropSelectedItem();
     }
   });
 

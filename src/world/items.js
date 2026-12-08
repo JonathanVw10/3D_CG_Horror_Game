@@ -145,5 +145,16 @@ export async function loadGameItems(scene, onProgress) {
       scene.remove(item.container);
       return true;
     },
+
+    // AI GEN - Jatuhkan item dari hotbar tepat di bawah posisi pemain
+    dropItem(item, playerPosition) {
+      if (!item) return false;
+      item.collected = false;
+      item.baseY = 0.25;
+      item.container.position.set(playerPosition.x, 0.25, playerPosition.z);
+      item.container.visible = true;
+      scene.add(item.container);
+      return true;
+    },
   };
 }

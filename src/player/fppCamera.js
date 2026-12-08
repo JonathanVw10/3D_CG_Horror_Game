@@ -162,6 +162,10 @@ export function attachCrowbarToCamera(camera, crowbarModel) {
   let isSwinging = false;
 
   return {
+    // AI GEN - Hapus model crowbar dari tangan kamera saat dijatuhkan
+    remove() {
+      camera.remove(handPivot);
+    },
     //ai Modify - Mainkan animasi ayunan crowbar saat mencabut paku
     swing() {
       swingProgress = 0;
@@ -218,6 +222,10 @@ export function setupFlashlight(camera) {
   return {
     unlock() {
       unlocked = true;
+    },
+    // AI GEN - Nonaktifkan flash jika item flashlight dijatuhkan
+    lock() {
+      unlocked = false;
     },
     isUnlocked() {
       return unlocked;

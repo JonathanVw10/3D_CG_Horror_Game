@@ -78,6 +78,46 @@
     .flash-segment.empty {
       background: rgba(255, 255, 255, 0.12);
     }
+    /* AI GEN - Buat hotbar 3 slot di bagian bawah tengah layar */
+    #hotbar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      padding: 8px;
+      border-radius: 8px;
+      background: rgba(10, 12, 16, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      pointer-events: none;
+    }
+    .hotbar-slot {
+      width: 58px;
+      height: 58px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.05);
+      color: #e2e8f0;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4px;
+      box-sizing: border-box;
+    }
+    .hotbar-slot.filled {
+      border-color: #ffd166;
+      background: rgba(255, 209, 102, 0.15);
+      color: #ffd166;
+      font-weight: 600;
+    }
+    /* AI GEN - Sorot slot hotbar yang sedang dipilih dengan tombol 1, 2, 3 */
+    .hotbar-slot.selected {
+      outline: 2px solid #ffffff;
+      transform: scale(1.06);
+    }
     #hud .title {
       font-weight: 700;
       color: #ffd166;
@@ -119,6 +159,12 @@
     <div class="flash-segment"></div>
     <div class="flash-segment"></div>
     <div class="flash-segment"></div>
+  </div>
+  <!-- AI GEN - Tambahkan 3 slot hotbar di bawah tengah layar -->
+  <div id="hotbar">
+    <div class="hotbar-slot"></div>
+    <div class="hotbar-slot"></div>
+    <div class="hotbar-slot"></div>
   </div>
   <script type="module" src="./src/main.js"></script>
   <!-- AI MOD - make the guide box on the lower left dissappear after 7 seconds -->
