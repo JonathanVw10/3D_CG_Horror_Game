@@ -109,3 +109,15 @@ export const BARRICADE_CONFIG = {
     { x: 0.77, y: 1.64, z: 0.188 },
   ],
 };
+
+//ai Modify - Tambahkan konfigurasi tembok dan 1 pintu horor kayu warna coklat low-poly agar ringan dan tidak nge-lag
+export const DOOR_CONFIG = {
+  wallX: 4.805,
+  wallStartZ: -4.825,
+  wallEndZ: 3.175,
+  wallHeight: 3.2,
+  wallDepth: 0.35,
+  doorCenterZ: -0.825,
+  doorWidth: 1.2,
+  doorHeight: 2.3,
+};
