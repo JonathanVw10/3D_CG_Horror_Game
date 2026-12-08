@@ -15,6 +15,8 @@ import {
 } from './player/fppCamera.js';
 import { loadGameItems } from './world/items.js';
 import { loadBarricade } from './world/barricade.js';
+//ai Modify - Import modul pintu kayu horor coklat dan temboknya
+import { loadHorrorDoor } from './world/door.js';
 import { ITEM_CONFIGS } from './config.js';
 
 // AIFIX - Kenapa error dan layar menjadi hitam agak nge glitch, di console ada
@@ -26,18 +28,22 @@ async function startApp() {
   scene.add(camera);
   const renderer = createRenderer();
 
-  //ai Modify - Simpan status kepemilikan crowbar, item, dan barikade papan
+  //ai Modify - Simpan status kepemilikan crowbar, item, barikade papan, dan pintu horor
   let barricadeSystem = null;
+  let doorSystem = null;
   let itemSystem = null;
   let heldCrowbar = null;
   let hasCrowbar = false;
 
   buildDemoScene(scene);
   setupFppMouseLook(camera, renderer.domElement);
-  //ai Modify - Aktifkan gerak jalan pemain sambil cek collider tembok dan papan barikade
-  const updateMovement = setupFppMovement(camera, () =>
-    barricadeSystem ? barricadeSystem.getColliders() : []
-  );
+  //ai Modify - Aktifkan gerak jalan pemain sambil cek collider tembok, papan barikade, dan pintu horor
+  const updateMovement = setupFppMovement(camera, () => {
+    const colliders = [];
+    if (barricadeSystem) colliders.push(...barricadeSystem.getColliders());
+    if (doorSystem) colliders.push(...doorSystem.getColliders());
+    return colliders;
+  });
   setupWindowResize(camera, renderer);
 
   await renderer.init();
@@ -78,6 +84,8 @@ async function startApp() {
 
   let currentItemTarget = null;
   let currentNailTarget = null;
+  //ai Modify - Status apakah pemain sedang membidik pintu coklat
+  let currentDoorTarget = false;
 
   //ai Modify - Perbarui tulisan status crowbar, sisa paku di papan, kunci, dan baterai di HUD
   function updateHud() {
@@ -171,6 +179,12 @@ async function startApp() {
         currentNailTarget = null;
         updateHud();
       }
+      return;
+    }
+
+    //ai Modify - Buka atau tutup pintu kayu coklat saat pemain menekan E atau klik ke arah pintu
+    if (doorSystem && currentDoorTarget) {
+      doorSystem.toggle();
     }
   }
 
@@ -231,6 +245,9 @@ async function startApp() {
     }
   });
 
+  //ai Modify - Bangun tembok dan pintu horor coklat low-poly ke dalam scene
+  doorSystem = loadHorrorDoor(scene);
+
   //ai Modify - Muat semua model 3D item dan barikade sekaligus sambil tampilkan progres loading di HUD
   const itemsPromise = loadGameItems(scene, (loaded, total) => {
     if (hudLoadingEl) {
@@ -289,6 +306,13 @@ async function startApp() {
       barricadeSystem.setHighlightedNail(hasCrowbar ? currentNailTarget : null);
     }
 
+    //ai Modify - Perbarui animasi buka-tutup pintu coklat dan deteksi target pintu tiap frame
+    if (doorSystem) {
+      doorSystem.update(deltaSeconds);
+      currentDoorTarget =
+        !currentItemTarget && !currentNailTarget && doorSystem.findTarget(camera);
+    }
+
     if (currentItemTarget) {
       crosshairEl.classList.add('active');
       promptEl.textContent = `[E] Ambil ${currentItemTarget.config.label}`;
@@ -303,6 +327,13 @@ async function startApp() {
         crosshairEl.classList.remove('active');
         promptEl.textContent = `Butuh Crowbar untuk mencabut paku (${remaining} tersisa)`;
       }
+      promptEl.style.display = 'block';
+    } else if (currentDoorTarget && doorSystem) {
+      //ai Modify - Tampilkan prompt buka atau tutup pintu saat crosshair mengarah ke pintu coklat
+      crosshairEl.classList.add('active');
+      promptEl.textContent = doorSystem.isOpen()
+        ? '[E / Klik] Tutup Pintu'
+        : '[E / Klik] Buka Pintu';
       promptEl.style.display = 'block';
     } else {
       crosshairEl.classList.remove('active');
