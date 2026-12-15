@@ -15,6 +15,8 @@ import {
 } from './player/fppCamera.js';
 import { loadGameItems } from './world/items.js';
 import { loadBarricade } from './world/barricade.js';
+// AIGEN - Import modul hantu/monster untuk memuat identitas dan data runtime monster ke scene
+import { loadMonsters } from './world/monsters.js';
 import { ITEM_CONFIGS } from './config.js';
 
 // AIFIX - Kenapa error dan layar menjadi hitam agak nge glitch, di console ada
@@ -29,6 +31,8 @@ async function startApp() {
   //ai Modify - Simpan status kepemilikan crowbar, item, dan barikade papan
   let barricadeSystem = null;
   let itemSystem = null;
+  // AIGEN - Simpan sistem data dan entitas hantu/monster
+  let monsterSystem = null;
   let heldCrowbar = null;
   let hasCrowbar = false;
 
@@ -239,11 +243,14 @@ async function startApp() {
   });
 
   const barricadePromise = loadBarricade(scene);
+  // AIGEN - Muat entitas dan data hantu/monster dari MONSTER_CONFIGS
+  const monsterPromise = loadMonsters(scene);
 
-  Promise.all([itemsPromise, barricadePromise])
-    .then(([items, barricade]) => {
+  Promise.all([itemsPromise, barricadePromise, monsterPromise])
+    .then(([items, barricade, monsters]) => {
       itemSystem = items;
       barricadeSystem = barricade;
+      monsterSystem = monsters;
       updateHud();
 
       if (hudLoadingEl) {
@@ -287,6 +294,11 @@ async function startApp() {
         ? null
         : barricadeSystem.findTarget(camera);
       barricadeSystem.setHighlightedNail(hasCrowbar ? currentNailTarget : null);
+    }
+
+    // AIGEN - Perbarui status, jarak ke pemain, dan orientasi billboard hantu/monster tiap frame
+    if (monsterSystem) {
+      monsterSystem.update(deltaSeconds, elapsedSeconds, camera);
     }
 
     if (currentItemTarget) {

@@ -109,3 +109,45 @@ export const BARRICADE_CONFIG = {
     { x: 0.77, y: 1.64, z: 0.188 },
   ],
 };
+
+// AIGEN - Tambahkan daftar data identitas hantu/monster beserta koordinat, aset sprite, status, dan parameter AI untuk pengembangan ke depan
+export const MONSTER_CONFIGS = [
+  {
+    id: 'none',
+    name: 'none',
+    type: 'ghost',
+    label: 'none',
+    assets: {
+      folder: './assets/monsters/none',
+      default: './assets/monsters/none/1.png',
+      idle: './assets/monsters/none/1.png',
+      walk: './assets/monsters/none/2.png',
+      chase: './assets/monsters/none/3.png',
+      attack: './assets/monsters/none/4.png',
+    },
+    size: { width: 2.1, height: 2.1 },
+    position: { x: -4.0, y: 0, z: -3.8 },
+    spawnPosition: { x: -4.0, y: 0, z: -3.8 },
+    rotation: { x: 0, y: 0, z: 0 },
+    state: 'idle', // 'idle' | 'patrol' | 'walk' | 'chase' | 'stunned' | 'attack' | 'despawned'
+    active: true,
+    visible: true,
+    billboard: true,
+    stats: {
+      moveSpeed: 1.8,
+      chaseSpeed: 4.0,
+      detectionRange: 10.0,
+      loseSightRange: 14.0,
+      attackRange: 1.4,
+      stunDuration: 3.0,
+      damage: 100,
+    },
+    patrolPoints: [
+      { x: -4.0, y: 0, z: -3.8 },
+      { x: -2.5, y: 0, z: -7.5 },
+      { x: 2.5, y: 0, z: -7.5 },
+    ],
+    colliderRadius: 0.45,
+    glowColor: 0xdc2626,
+  },
+];
