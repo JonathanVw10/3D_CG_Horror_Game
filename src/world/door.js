@@ -1,6 +1,7 @@
+//AI Generate buatkan pintu yang seram tapi resolusi dan qualitynya tidak terlalu tinggi
 //ai Modify - Buatkan 1 tembok dan pintu biasa bergaya game horor warna coklat low-poly yang lebih menyeramkan tanpa lag
 import * as THREE from 'three/webgpu';
-import { DOOR_CONFIG, PLAYER_CONFIG } from '../config.js';
+import { DOOR_CONFIG, PADLOCK_CONFIGS, PLAYER_CONFIG } from '../config.js';
 
 //ai Modify - Bangun tembok kiri, kanan, dan balok atas pintu dengan celah pintu di tengah
 function buildDoorWall(scene) {
@@ -102,6 +103,7 @@ function buildDoorFrame(scene) {
   scene.add(topFrame);
 }
 
+//AI Generate buatkan pintu yang seram tapi resolusi dan qualitynya tidak terlalu tinggi
 //ai Modify - Buat model daun pintu kayu coklat tua yang lebih serem (papan renggang, jeruji intip, goresan cakar, bercak darah, engsel & gagang berkarat)
 function createLowPolyBrownDoor(leafWidth, leafHeight) {
   const doorGroup = new THREE.Group();
@@ -301,7 +303,69 @@ function createLowPolyBrownDoor(leafWidth, leafHeight) {
   return { doorGroup, hitbox };
 }
 
-//ai Modify - Pasang tembok dan 1 pintu horor coklat seram dengan lampu berkedip redup dan animasi engsel berderit
+//ai Modify - Buatkan model 3D gembok (padlock) low-poly dengan warna sesuai kunci yang menempel di pintu
+function createLowPolyPadlock(colorHex) {
+  const padlockGroup = new THREE.Group();
+
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: colorHex,
+    roughness: 0.42,
+    metalness: 0.72,
+    flatShading: true,
+  });
+  const shackleMat = new THREE.MeshStandardMaterial({
+    color: 0x94a3b8,
+    roughness: 0.45,
+    metalness: 0.78,
+    flatShading: true,
+  });
+  const keyholeMat = new THREE.MeshStandardMaterial({
+    color: 0x09090b,
+    roughness: 1.0,
+    metalness: 0.0,
+    flatShading: true,
+  });
+
+  // Badan gembok
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.1), bodyMat);
+  padlockGroup.add(body);
+
+  // Lubang kunci pada sisi depan gembok
+  const keyhole = new THREE.Mesh(
+    new THREE.BoxGeometry(0.056, 0.044, 0.018),
+    keyholeMat
+  );
+  keyhole.position.set(0, -0.01, 0);
+  padlockGroup.add(keyhole);
+
+  // Lengkungan shackle gembok di bagian atas (bisa terangkat saat dibuka)
+  const shacklePivot = new THREE.Group();
+  shacklePivot.position.set(0, 0.06, 0);
+
+  const legGeo = new THREE.CylinderGeometry(0.01, 0.01, 0.065, 6);
+  const leftLeg = new THREE.Mesh(legGeo, shackleMat);
+  leftLeg.position.set(0, 0.03, -0.03);
+  shacklePivot.add(leftLeg);
+
+  const rightLeg = new THREE.Mesh(legGeo, shackleMat);
+  rightLeg.position.set(0, 0.03, 0.03);
+  shacklePivot.add(rightLeg);
+
+  const topBar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.01, 0.01, 0.075, 6),
+    shackleMat
+  );
+  topBar.rotation.x = Math.PI / 2;
+  topBar.position.set(0, 0.062, 0);
+  shacklePivot.add(topBar);
+
+  padlockGroup.add(shacklePivot);
+
+  return { padlockGroup, shacklePivot };
+}
+
+//AI Generate buatkan pintu yang seram tapi resolusi dan qualitynya tidak terlalu tinggi
+//ai Modify - Pasang tembok, 1 pintu horor coklat seram, serta 3 gembok berwarna sesuai kunci yang harus dibuka satu per satu
 export function loadHorrorDoor(scene) {
   const wallColliders = buildDoorWall(scene);
   buildDoorFrame(scene);
@@ -311,7 +375,7 @@ export function loadHorrorDoor(scene) {
   const leafWidth = doorWidth - frameInset * 2;
   const leafHeight = doorHeight - frameInset;
 
-  // Lampu horor redup berkedip di depan pintu agar suasana mencekam tetap hemat GPU
+  // Lampu horor redup berkedip di depan pintu agar suasana mencekam & 3 gembok terlihat jelas
   const doorLight = new THREE.PointLight(0xd8b48a, 1.6, 5.5, 1.7);
   doorLight.position.set(wallX - 1.35, 2.25, doorCenterZ);
   scene.add(doorLight);
@@ -322,6 +386,50 @@ export function loadHorrorDoor(scene) {
   const { doorGroup, hitbox } = createLowPolyBrownDoor(leafWidth, leafHeight);
   hingePivot.add(doorGroup);
   scene.add(hingePivot);
+
+  // Pasang 3 gembok berwarna di sisi depan daun pintu (menempel dekat tepi kunci pintu)
+  const padlocks = [];
+  const padlockHitboxes = [];
+  const bracketMat = new THREE.MeshStandardMaterial({
+    color: 0x1f242d,
+    roughness: 0.85,
+    metalness: 0.55,
+    flatShading: true,
+  });
+
+  for (const cfg of PADLOCK_CONFIGS) {
+    // Pengait besi tempat gembok menempel di pintu
+    const bracket = new THREE.Mesh(
+      new THREE.BoxGeometry(0.032, 0.04, 0.04),
+      bracketMat
+    );
+    bracket.position.set(-0.046, cfg.y + 0.085, leafWidth - 0.16);
+    doorGroup.add(bracket);
+
+    const { padlockGroup, shacklePivot } = createLowPolyPadlock(cfg.color);
+    padlockGroup.position.set(-0.062, cfg.y, leafWidth - 0.16);
+    doorGroup.add(padlockGroup);
+
+    const padHitbox = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 6, 6),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    padlockGroup.add(padHitbox);
+
+    const entry = {
+      config: cfg,
+      group: padlockGroup,
+      shacklePivot,
+      hitbox: padHitbox,
+      state: 'locked', // 'locked' | 'unlocking' | 'removed'
+      unlockTimer: 0,
+      velY: 0,
+    };
+
+    padHitbox.userData.padlockEntry = entry;
+    padlocks.push(entry);
+    padlockHitboxes.push(padHitbox);
+  }
 
   const doorCollider = {
     minX: wallX - wallDepth / 2,
@@ -337,14 +445,35 @@ export function loadHorrorDoor(scene) {
 
   const raycaster = new THREE.Raycaster();
   const screenCenter = new THREE.Vector2(0, 0);
+  const highlightVec = new THREE.Vector3();
+
+  //ai Modify - Hitung jumlah gembok yang masih terkunci di pintu
+  function getLockedCount() {
+    return padlocks.filter((p) => p.state === 'locked').length;
+  }
+
+  //ai Modify - Ambil gembok terkunci pertama (atau yang cocok dengan kunci yang dimiliki pemain)
+  function findMatchingOrFirstLocked(ownedKeyIds) {
+    if (ownedKeyIds && ownedKeyIds.size > 0) {
+      const matched = padlocks.find(
+        (p) => p.state === 'locked' && ownedKeyIds.has(p.config.keyId)
+      );
+      if (matched) return matched;
+    }
+    return padlocks.find((p) => p.state === 'locked') || null;
+  }
 
   return {
+    totalPadlocks: padlocks.length,
+
+    getLockedCount,
+
     //ai Modify - Cek apakah pintu kayu sedang terbuka
     isOpen() {
       return isOpen;
     },
 
-    //ai Modify - Kembalikan collider tembok serta pintu jika pintu masih tertutup
+    //ai Modify - Kembalikan collider tembok serta pintu jika pintu masih tertutup atau terkunci
     getColliders() {
       if (isOpen && Math.abs(currentAngle) > Math.PI / 4) {
         return wallColliders;
@@ -352,14 +481,30 @@ export function loadHorrorDoor(scene) {
       return [...wallColliders, doorCollider];
     },
 
-    //ai Modify - Deteksi apakah pemain sedang membidik atau berdiri di depan pintu coklat
-    findTarget(camera) {
+    //ai Modify - Deteksi apakah pemain membidik gembok spesifik atau pintu horor coklat
+    findTarget(camera, ownedKeyIds) {
       raycaster.setFromCamera(screenCenter, camera);
       raycaster.far = PLAYER_CONFIG.interactDistance;
 
-      const hits = raycaster.intersectObject(hitbox, false);
-      if (hits.length > 0) {
-        return true;
+      if (getLockedCount() > 0) {
+        const padHits = raycaster.intersectObjects(padlockHitboxes, false);
+        for (const hit of padHits) {
+          const entry = hit.object.userData.padlockEntry;
+          if (entry && entry.state === 'locked') {
+            return { kind: 'padlock', padlock: entry };
+          }
+        }
+      }
+
+      const doorHits = raycaster.intersectObject(hitbox, false);
+      if (doorHits.length > 0) {
+        if (getLockedCount() > 0) {
+          return {
+            kind: 'padlock',
+            padlock: findMatchingOrFirstLocked(ownedKeyIds),
+          };
+        }
+        return { kind: 'door' };
       }
 
       const camForward = new THREE.Vector3();
@@ -376,23 +521,72 @@ export function loadHorrorDoor(scene) {
       if (dist <= 2.35 && dist > 0.01) {
         toDoor.normalize();
         if (camForward.dot(toDoor) >= 0.65) {
-          return true;
+          if (getLockedCount() > 0) {
+            return {
+              kind: 'padlock',
+              padlock: findMatchingOrFirstLocked(ownedKeyIds),
+            };
+          }
+          return { kind: 'door' };
         }
       }
 
-      return false;
+      return null;
     },
 
-    //ai Modify - Buka atau tutup pintu coklat saat pemain berinteraksi
+    //ai Modify - Buka satu gembok jika pemain memiliki kunci dengan warna yang sesuai
+    unlockPadlock(padlockEntry) {
+      if (!padlockEntry || padlockEntry.state !== 'locked') return false;
+      padlockEntry.state = 'unlocking';
+      padlockEntry.unlockTimer = 0;
+      padlockEntry.velY = 0.3;
+      return true;
+    },
+
+    //ai Modify - Sorot gembok yang sedang dibidik pemain
+    setHighlightedPadlock(targetPadlock) {
+      for (const pad of padlocks) {
+        if (pad.state !== 'locked') continue;
+        const scale = pad === targetPadlock ? 1.24 : 1.0;
+        highlightVec.setScalar(scale);
+        pad.group.scale.lerp(highlightVec, 0.35);
+      }
+    },
+
+    //ai Modify - Buka atau tutup pintu coklat saat semua gembok sudah terbuka
     toggle() {
+      if (getLockedCount() > 0) return false;
       isOpen = !isOpen;
       targetAngle = isOpen ? Math.PI / 2 : 0;
       return isOpen;
     },
 
-    //ai Modify - Putar engsel pintu perlahan seperti berderit & tambahkan kedipan lampu horor ringan
+    //ai Modify - Animasikan pembukaan gembok jatuh, engsel pintu berderit, serta kedipan lampu horor
     update(deltaSeconds) {
       eerieTime += deltaSeconds;
+
+      // Animasi gembok yang baru dibuka: shackle terbuka lalu jatuh lepas dari pintu
+      for (const pad of padlocks) {
+        if (pad.state !== 'unlocking') continue;
+        pad.unlockTimer += deltaSeconds;
+
+        if (pad.unlockTimer < 0.25) {
+          const t = pad.unlockTimer / 0.25;
+          pad.shacklePivot.position.y = 0.06 + t * 0.035;
+          pad.shacklePivot.rotation.y = t * 0.7;
+        } else {
+          pad.velY -= 9.5 * deltaSeconds;
+          pad.group.position.y += pad.velY * deltaSeconds;
+          pad.group.position.x -= 0.45 * deltaSeconds;
+          pad.group.rotation.z += 4.2 * deltaSeconds;
+
+          if (pad.group.position.y <= 0.06) {
+            pad.state = 'removed';
+            pad.group.visible = false;
+            doorGroup.remove(pad.group);
+          }
+        }
+      }
 
       // Kedipan halus lampu lorong di depan pintu horor
       const pulse = Math.sin(eerieTime * 7.3) * Math.sin(eerieTime * 19.1);
