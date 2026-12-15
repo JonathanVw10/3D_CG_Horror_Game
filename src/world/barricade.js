@@ -1,59 +1,11 @@
-//ai Modify - Modifikasi game agar ada dua tembok dengan papan plank terpasang dan 4 paku yang bisa dicabut pakai crowbar
+// AI MOD - Modifikasi game agar papan plank terpasang pada pintu barikade level_kit.glb dan 4 paku bisa dicabut pakai crowbar
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BARRICADE_CONFIG, PLAYER_CONFIG } from '../config.js';
 import { normalizeModel } from './modelUtils.js';
 
-//ai Modify - Buatkan dua tembok kiri dan kanan dengan celah pintu di tengah serta penghalang agar tidak bisa ditembus
-function buildWalls(scene) {
-  const { doorZ, doorHalfWidth, wallWidth, wallHeight, wallDepth } =
-    BARRICADE_CONFIG;
-
-  const wallGeo = new THREE.BoxGeometry(wallWidth, wallHeight, wallDepth);
-  const wallMat = new THREE.MeshStandardMaterial({
-    color: 0x3b4252,
-    roughness: 0.9,
-    metalness: 0.08,
-  });
-
-  const leftWall = new THREE.Mesh(wallGeo, wallMat);
-  leftWall.position.set(
-    -(doorHalfWidth + wallWidth / 2),
-    wallHeight / 2,
-    doorZ
-  );
-  scene.add(leftWall);
-
-  const rightWall = new THREE.Mesh(wallGeo, wallMat);
-  rightWall.position.set(
-    doorHalfWidth + wallWidth / 2,
-    wallHeight / 2,
-    doorZ
-  );
-  scene.add(rightWall);
-
-  // Collider AABB horizontal untuk mencegah pemain menembus tembok
-  const wallColliders = [
-    {
-      minX: -(doorHalfWidth + wallWidth),
-      maxX: -doorHalfWidth,
-      minZ: doorZ - wallDepth / 2,
-      maxZ: doorZ + wallDepth / 2,
-    },
-    {
-      minX: doorHalfWidth,
-      maxX: doorHalfWidth + wallWidth,
-      minZ: doorZ - wallDepth / 2,
-      maxZ: doorZ + wallDepth / 2,
-    },
-  ];
-
-  return wallColliders;
-}
-
-//ai Modify - Pasang papan plank menempel di celah dua tembok dan tancapkan 4 paku di sudut-sudut papannya
+// AI MOD - Pasang papan plank menempel di celah pintu barikade level_kit.glb dan tancapkan 4 paku di sudut-sudut papannya
 export async function loadBarricade(scene) {
-  const wallColliders = buildWalls(scene);
   const loader = new GLTFLoader();
 
   const { doorZ, wallDepth, doorHalfWidth, plankScale, nailSize, nailOffsets } =
@@ -63,9 +15,9 @@ export async function loadBarricade(scene) {
   const plankOriginZ = frontWallZ + 0.062 * plankScale;
   const plankOriginY = 0.08;
 
-  // Cahaya sorot hangat pada papan & paku agar kepala paku terlihat jelas
-  const doorLight = new THREE.PointLight(0xffe8c2, 3.2, 7, 1.4);
-  doorLight.position.set(0, 2.25, frontWallZ + 1.15);
+  // AI FIX - Batasi jarak cahaya barikade agar kepala paku terlihat jelas tanpa menembus papan pintu ke lorong labirin
+  const doorLight = new THREE.PointLight(0xffe8c2, 2.8, 2.5, 1.6);
+  doorLight.position.set(0, 2.1, frontWallZ + 0.85);
   scene.add(doorLight);
 
   const [plankGltf, nailGltf] = await Promise.all([
@@ -73,15 +25,21 @@ export async function loadBarricade(scene) {
     loader.loadAsync(BARRICADE_CONFIG.nailPath),
   ]);
 
-  // Grup papan kayu terpasang di celah dua tembok
+  // AI MOD - Buat grup papan kayu yang terpasang di celah pintu barikade
   const plankGroup = new THREE.Group();
   plankGroup.position.set(0, plankOriginY, plankOriginZ);
 
   const plankMesh = plankGltf.scene;
-  plankMesh.scale.setScalar(plankScale);
+  // AI FIX - Aktifkan castShadow dan receiveShadow pada papan kayu agar memblokir cahaya lampu
+  plankMesh.traverse((child) => {
+    if (child.isMesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+    }
+  });
   plankGroup.add(plankMesh);
 
-  // Hitbox papan agar mudah diarahkan dengan crosshair
+  // AI MOD - Buat hitbox papan agar mudah diarahkan dengan crosshair
   const plankHitbox = new THREE.Mesh(
     new THREE.BoxGeometry(1.75, 2.2, 0.35),
     new THREE.MeshBasicMaterial({ visible: false })
@@ -91,7 +49,7 @@ export async function loadBarricade(scene) {
 
   scene.add(plankGroup);
 
-  // Siapkan 4 paku terpasang pada titik papan yang menempel ke dua tembok
+  // AI MOD - Siapkan 4 paku terpasang pada titik papan yang menempel ke kusen pintu barikade
   const nails = [];
   const nailHitboxes = [];
 
@@ -122,7 +80,8 @@ export async function loadBarricade(scene) {
       container: nailContainer,
       model: nailModel,
       hitbox,
-      state: 'nailed', // 'nailed' | 'pulling' | 'removed'
+      // AI MOD - Status paku ('nailed' | 'pulling' | 'removed')
+      state: 'nailed',
       pullTime: 0,
       startZ: nailContainer.position.z,
       velY: 0,
@@ -140,19 +99,20 @@ export async function loadBarricade(scene) {
     maxZ: doorZ + wallDepth / 2,
   };
 
-  let plankState = 'mounted'; // 'mounted' | 'falling' | 'fallen'
+  // AI MOD - Status papan barikade ('mounted' | 'falling' | 'fallen')
+  let plankState = 'mounted';
   let fallAngularVel = 0;
 
   const raycaster = new THREE.Raycaster();
   const screenCenter = new THREE.Vector2(0, 0);
   const highlightVec = new THREE.Vector3();
 
-  //ai Modify - Ambil paku berikutnya yang masih menempel di papan
+  // AI MOD - Ambil paku berikutnya yang masih menempel di papan
   function getNextNailed() {
     return nails.find((n) => n.state === 'nailed') || null;
   }
 
-  //ai Modify - Hitung sisa paku yang masih terpasang di papan
+  // AI MOD - Hitung sisa paku yang masih terpasang di papan
   function getRemainingCount() {
     return nails.filter((n) => n.state === 'nailed').length;
   }
@@ -162,32 +122,32 @@ export async function loadBarricade(scene) {
 
     getRemainingNails: getRemainingCount,
 
-    //ai Modify - Hitung jumlah paku yang sudah berhasil dicabut
+    // AI MOD - Hitung jumlah paku yang sudah berhasil dicabut
     getPulledCount() {
       return nails.length - getRemainingCount();
     },
 
-    //ai Modify - Cek apakah pintu papan sudah terbuka setelah paku dicabut
+    // AI MOD - Cek apakah pintu papan sudah terbuka setelah paku dicabut
     isOpen() {
       return plankState !== 'mounted';
     },
 
-    //ai Modify - Blokir jalan di celah tembok selama papan masih terpasang dan buka jalannya setelah papan jatuh
+    // AI MOD - Blokir jalan di celah pintu selama papan masih terpasang dan buka jalannya setelah papan jatuh
     getColliders() {
       if (plankState === 'mounted') {
-        return [...wallColliders, doorCollider];
+        return [doorCollider];
       }
-      return wallColliders;
+      return [];
     },
 
-    //ai Modify - Deteksi saat crowbar/crosshair diarahkan ke paku atau papan plank
+    // AI MOD - Deteksi saat crowbar/crosshair diarahkan ke paku atau papan plank
     findTarget(camera) {
       if (plankState !== 'mounted') return null;
 
       raycaster.setFromCamera(screenCenter, camera);
       raycaster.far = PLAYER_CONFIG.interactDistance;
 
-      // Prioritaskan paku yang tepat dibidik crosshair
+      // AI MOD - Prioritaskan paku yang tepat dibidik crosshair
       const nailHits = raycaster.intersectObjects(nailHitboxes, false);
       for (const hit of nailHits) {
         const entry = hit.object.userData.nailEntry;
@@ -196,13 +156,13 @@ export async function loadBarricade(scene) {
         }
       }
 
-      // Jika crosshair mengarah ke papan, pilih paku terdekat yang masih tertancap
+      // AI MOD - Jika crosshair mengarah ke papan, pilih paku terdekat yang masih tertancap
       const plankHits = raycaster.intersectObject(plankHitbox, false);
       if (plankHits.length > 0) {
         return getNextNailed();
       }
 
-      // Fallback jarak dekat saat pemain berdiri menghadap papan pintu
+      // AI MOD - Fallback jarak dekat saat pemain berdiri menghadap papan pintu
       const camForward = new THREE.Vector3();
       camera.getWorldDirection(camForward);
       camForward.y = 0;
@@ -224,7 +184,7 @@ export async function loadBarricade(scene) {
       return null;
     },
 
-    //ai Modify - Cabut paku satu per satu dan jatuhkan papan plank setelah ke-4 paku tercabut
+    // AI MOD - Cabut paku satu per satu dan jatuhkan papan plank setelah ke-4 paku tercabut
     pullNail(nailEntry) {
       if (!nailEntry || nailEntry.state !== 'nailed') return false;
       nailEntry.state = 'pulling';
@@ -238,7 +198,7 @@ export async function loadBarricade(scene) {
       return true;
     },
 
-    //ai Modify - Perbesar sedikit paku yang sedang dibidik crowbar agar terlihat interaktif
+    // AI MOD - Perbesar sedikit paku yang sedang dibidik crowbar agar terlihat interaktif
     setHighlightedNail(targetNail) {
       for (const nail of nails) {
         if (nail.state !== 'nailed') continue;
@@ -248,9 +208,9 @@ export async function loadBarricade(scene) {
       }
     },
 
-    //ai Modify - Animasikan paku tertarik keluar lalu jatuh, dan jatuhkan papan ke lantai saat 4 paku habis
+    // AI MOD - Animasikan paku tertarik keluar lalu jatuh, dan jatuhkan papan ke lantai saat 4 paku habis
     update(deltaSeconds) {
-      // Animasi paku dicabut keluar lalu jatuh ke lantai
+      // AI MOD - Animasi paku dicabut keluar lalu jatuh ke lantai
       for (const nail of nails) {
         if (nail.state !== 'pulling') continue;
 
@@ -273,7 +233,7 @@ export async function loadBarricade(scene) {
         }
       }
 
-      // Animasi papan kayu jatuh ke lantai setelah 4 paku tercabut
+      // AI MOD - Animasi papan kayu jatuh ke lantai setelah 4 paku tercabut
       if (plankState === 'falling') {
         fallAngularVel += 5.5 * deltaSeconds;
         plankGroup.rotation.x += fallAngularVel * deltaSeconds;

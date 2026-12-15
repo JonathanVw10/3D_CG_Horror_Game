@@ -12,20 +12,11 @@ function buatKubus(scene, warna, x, y, z) {
 
 // USER
 export function buildDemoScene(scene) {
-  // Cahaya dasar
-  const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+  // AI MOD - Redupkan pencahayaan dasar ruangan enclosed dan hilangkan cahaya luar ruangan agar lampu atap serta senter lebih menonjol
+  const ambientLight = new THREE.AmbientLight(0xb8c4d8, 0.16);
   scene.add(ambientLight);
 
-  const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
-  dirLight.position.set(5, 10, 5);
-  scene.add(dirLight);
-
-  //ai Modify - Tambahkan pencahayaan hemisphere agar bahan logam kunci, baterai, paku, dan crowbar tidak gelap
-  const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.9);
+  // AI MOD - Tambahkan pencahayaan hemisphere redup agar bahan logam kunci, baterai, paku, dan crowbar tetap terbaca tanpa GridHelper
+  const hemiLight = new THREE.HemisphereLight(0x94a3b8, 0x0f172a, 0.22);
   scene.add(hemiLight);
-
-  // Lantai Grid (1 kotak = 1 meter)
-  const grid = new THREE.GridHelper(20, 20);
-  scene.add(grid);
-  //ai Modify - Hapus kubus warna penanda arah supaya scene fokus ke dua tembok dan papan plank saja
 }

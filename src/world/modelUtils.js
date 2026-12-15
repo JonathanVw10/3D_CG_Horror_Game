@@ -1,7 +1,7 @@
-//ai Modify - Buatkan modul helper agar ukuran semua model 3D .glb otomatis proporsional saat masuk ke game
+// AI MOD - Buatkan modul helper agar ukuran semua model 3D .glb otomatis proporsional saat masuk ke game
 import * as THREE from 'three/webgpu';
 
-//ai Modify - Buatkan fungsi untuk menormalkan skala, titik tengah, dan pencahayaan material PBR model 3D
+// AI MOD - Buatkan fungsi untuk menormalkan skala, titik tengah, dan pencahayaan material PBR model 3D
 export function normalizeModel(rawModel, targetSize, initialRotation) {
   const inner = new THREE.Group();
   inner.add(rawModel);
@@ -21,7 +21,7 @@ export function normalizeModel(rawModel, targetSize, initialRotation) {
   scaledBox.getCenter(scaledCenter);
   inner.position.sub(scaledCenter);
 
-  // Pastikan material PBR memiliki respons cahaya yang jelas
+  // AI MOD - Pastikan material PBR logam memiliki respons cahaya yang jelas
   rawModel.traverse((child) => {
     if (child.isMesh && child.material) {
       const materials = Array.isArray(child.material)

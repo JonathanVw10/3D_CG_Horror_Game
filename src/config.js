@@ -2,28 +2,29 @@
 export const CAMERA_CONFIG = {
   fov: 75,
   near: 0.1,
-  far: 100,
+  far: 120,
   eyeHeight: 1.6,
 };
 
 // USER
 export const MOUSE_CONFIG = {
   sensitivity: 0.002,
-  maxPitch: Math.PI / 2 - 0.05, // ~85 derajat agar kamera tidak terbalik
+  // USER
+  maxPitch: Math.PI / 2 - 0.05,
 };
 
-//USER
+// USER
 export const SCENE_CONFIG = {
   backgroundColor: 0x181c22,
 };
 
-//ai Modify - Tambahkan konfigurasi kecepatan jalan pemain dan jarak jangkauan interaksi
+// AI MOD - Tambahkan konfigurasi kecepatan jalan pemain dan jarak jangkauan interaksi
 export const PLAYER_CONFIG = {
   moveSpeed: 4.5,
   interactDistance: 3.5,
 };
 
-//ai Modify - Masukkan daftar model 3D crowbar, 3 kunci, dan baterai beserta posisi, skala, dan rotasinya
+// AI MOD - Masukkan daftar model 3D crowbar, 3 kunci, dan baterai beserta posisi, skala, dan rotasinya
 export const ITEM_CONFIGS = [
   {
     id: 'crowbar',
@@ -91,17 +92,39 @@ export const ITEM_CONFIGS = [
   },
 ];
 
-//ai Modify - Tambahkan konfigurasi dua tembok, papan plank yang terpasang di celahnya, dan posisi 4 paku
+// AI GEN - Tambahkan konfigurasi grid level enclosed, labirin loop Pac-Man, ruang terbuka sedang/besar, dan jarak minimum lampu atap
+export const LEVEL_CONFIG = {
+  kitPath: './assets/models/level_kit.glb',
+  cellSize: 4,
+  wallHeight: 4,
+  wallThickness: 0.5,
+  spawnMinX: -1,
+  spawnMaxX: 1,
+  spawnMinZ: -1,
+  spawnMaxZ: 0,
+  mazeMinX: -7,
+  mazeMaxX: 7,
+  mazeMinZ: -13,
+  mazeMaxZ: -2,
+  minMediumRooms: 4,
+  maxMediumRooms: 6,
+  minLampDistanceCells: 2.2,
+  corridorLoopChance: 0.35,
+  maxActiveLampLights: 6,
+};
+
+// AI MOD - Tambahkan konfigurasi papan plank, paku, dan posisi pintu barikade pada level_kit.glb
 export const BARRICADE_CONFIG = {
   plankPath: './assets/models/psx_planks.glb',
   nailPath: './assets/models/nail.glb',
+  doorX: 0.0,
   doorZ: -5.0,
-  doorHalfWidth: 0.78,
+  doorHalfWidth: 0.55,
   wallWidth: 4.2,
-  wallHeight: 3.2,
-  wallDepth: 0.35,
-  plankScale: 0.95,
-  nailSize: 0.24,
+  wallHeight: 4.0,
+  wallDepth: 0.55,
+  plankScale: 0.82,
+  nailSize: 0.22,
   nailOffsets: [
     { x: -0.79, y: 0.91, z: 0.188 },
     { x: -0.8, y: 1.72, z: 0.188 },
@@ -110,42 +133,45 @@ export const BARRICADE_CONFIG = {
   ],
 };
 
-//ai Modify - dari yang pintu yang dari sketch edit akan menadi low polly agar tidak ngelag dan buat lebih seram si pintunya dan Tambahkan konfigurasi tembok dan 1 pintu horor kayu warna coklat low-poly agar ringan dan tidak nge-lag
+// AI MOD - Konfigurasi posisi pintu keluar horor dari level_kit.glb agar ringan dan menyeramkan
 export const DOOR_CONFIG = {
-  wallX: 4.805,
-  wallStartZ: -4.825,
-  wallEndZ: 3.175,
-  wallHeight: 3.2,
-  wallDepth: 0.35,
-  doorCenterZ: -0.825,
-  doorWidth: 1.2,
-  doorHeight: 2.3,
+  wallX: 6.0,
+  wallStartZ: -1.0,
+  wallEndZ: 3.0,
+  wallHeight: 4.0,
+  wallDepth: 0.5,
+  doorCenterZ: 1.0,
+  doorWidth: 1.225,
+  doorHeight: 2.5,
 };
 
-//ai Modify - Tambahkan konfigurasi 3 gembok (padlock) di pintu dengan warna sesuai 3 kunci (Old Key, Old Gold Key, Iron Key)
+// AI MOD - Tambahkan konfigurasi 3 gembok (padlock) di pintu dengan warna sesuai 3 kunci (Old Key, Old Gold Key, Iron Key)
 export const PADLOCK_CONFIGS = [
   {
     id: 'padlock_silver',
+    nodeName: 'Padlock_Silver',
     label: 'Gembok Perak',
     keyId: 'old_key',
     keyLabel: 'Old Key',
     color: 0xcbd5e1,
-    y: 1.44,
+    y: 1.66,
   },
   {
     id: 'padlock_gold',
+    nodeName: 'Padlock_Gold',
     label: 'Gembok Emas',
     keyId: 'old_gold_key',
     keyLabel: 'Old Gold Key',
     color: 0xd4af37,
-    y: 1.16,
+    y: 1.38,
   },
   {
     id: 'padlock_iron',
+    nodeName: 'Padlock_Iron',
     label: 'Gembok Besi',
     keyId: 'key',
     keyLabel: 'Iron Key',
     color: 0x475569,
-    y: 0.82,
+    y: 0.78,
   },
 ];
