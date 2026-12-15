@@ -110,7 +110,7 @@ export const BARRICADE_CONFIG = {
   ],
 };
 
-//ai Modify - Tambahkan konfigurasi tembok dan 1 pintu horor kayu warna coklat low-poly agar ringan dan tidak nge-lag
+//ai Modify - dari yang pintu yang dari sketch edit akan menadi low polly agar tidak ngelag dan buat lebih seram si pintunya dan Tambahkan konfigurasi tembok dan 1 pintu horor kayu warna coklat low-poly agar ringan dan tidak nge-lag
 export const DOOR_CONFIG = {
   wallX: 4.805,
   wallStartZ: -4.825,
@@ -121,3 +121,31 @@ export const DOOR_CONFIG = {
   doorWidth: 1.2,
   doorHeight: 2.3,
 };
+
+//ai Modify - Tambahkan konfigurasi 3 gembok (padlock) di pintu dengan warna sesuai 3 kunci (Old Key, Old Gold Key, Iron Key)
+export const PADLOCK_CONFIGS = [
+  {
+    id: 'padlock_silver',
+    label: 'Gembok Perak',
+    keyId: 'old_key',
+    keyLabel: 'Old Key',
+    color: 0xcbd5e1,
+    y: 1.44,
+  },
+  {
+    id: 'padlock_gold',
+    label: 'Gembok Emas',
+    keyId: 'old_gold_key',
+    keyLabel: 'Old Gold Key',
+    color: 0xd4af37,
+    y: 1.16,
+  },
+  {
+    id: 'padlock_iron',
+    label: 'Gembok Besi',
+    keyId: 'key',
+    keyLabel: 'Iron Key',
+    color: 0x475569,
+    y: 0.82,
+  },
+];

@@ -15,6 +15,7 @@ import {
 } from './player/fppCamera.js';
 import { loadGameItems } from './world/items.js';
 import { loadBarricade } from './world/barricade.js';
+//AI Generate buatkan pintu yang seram tapi resolusi dan qualitynya tidak terlalu tinggi
 //ai Modify - Import modul pintu kayu horor coklat dan temboknya
 import { loadHorrorDoor } from './world/door.js';
 import { ITEM_CONFIGS } from './config.js';
@@ -53,6 +54,7 @@ async function startApp() {
   const promptEl = document.getElementById('interact-prompt');
   const hudCrowbarEl = document.getElementById('hud-crowbar');
   const hudPlankEl = document.getElementById('hud-plank');
+  const hudDoorEl = document.getElementById('hud-door');
   const hudKeysEl = document.getElementById('hud-keys');
   const hudBatteryEl = document.getElementById('hud-battery');
   const hudFlashEl = document.getElementById('hud-flash');
@@ -74,6 +76,7 @@ async function startApp() {
 
   const inventory = {
     keys: [],
+    keyIds: new Set(),
     batteries: 0,
     // AI MOD - Simpan objek item di 3 slot hotbar (null jika kosong)
     hotbar: [null, null, null],
@@ -84,8 +87,8 @@ async function startApp() {
 
   let currentItemTarget = null;
   let currentNailTarget = null;
-  //ai Modify - Status apakah pemain sedang membidik pintu coklat
-  let currentDoorTarget = false;
+  //ai Modify - Status target gembok atau pintu coklat yang sedang dibidik
+  let currentDoorTarget = null;
 
   //ai Modify - Perbarui tulisan status crowbar, sisa paku di papan, kunci, dan baterai di HUD
   function updateHud() {
@@ -102,6 +105,20 @@ async function startApp() {
       } else {
         hudPlankEl.textContent = `Pintu Papan: ${remaining} / ${barricadeSystem.totalNails} paku terpasang`;
         hudPlankEl.style.color = '#fde047';
+      }
+    }
+
+    if (hudDoorEl && doorSystem) {
+      const locked = doorSystem.getLockedCount();
+      if (doorSystem.isOpen()) {
+        hudDoorEl.textContent = 'Pintu Horor: Terbuka!';
+        hudDoorEl.style.color = '#4ade80';
+      } else if (locked === 0) {
+        hudDoorEl.textContent = 'Pintu Horor: Siap dibuka!';
+        hudDoorEl.style.color = '#fde047';
+      } else {
+        hudDoorEl.textContent = `Pintu Horor: Terkunci (${locked}/${doorSystem.totalPadlocks} gembok)`;
+        hudDoorEl.style.color = '#fca5a5';
       }
     }
 
@@ -152,6 +169,7 @@ async function startApp() {
           heldCrowbar = attachCrowbarToCamera(camera, picked.modelGroup);
         } else if (picked.config.type === 'key') {
           inventory.keys.push(picked.config.label);
+          inventory.keyIds.add(picked.config.id);
         } else if (picked.config.type === 'battery') {
           inventory.batteries += 1;
           // AI MOD - Isi ulang 2 usage flashlight saat mengambil baterai
@@ -182,9 +200,33 @@ async function startApp() {
       return;
     }
 
-    //ai Modify - Buka atau tutup pintu kayu coklat saat pemain menekan E atau klik ke arah pintu
+    //ai Modify - Buka gembok satu per satu pakai kunci yang sesuai warna lalu buka/tutup pintu horor
     if (doorSystem && currentDoorTarget) {
-      doorSystem.toggle();
+      if (currentDoorTarget.kind === 'padlock' && currentDoorTarget.padlock) {
+        const pad = currentDoorTarget.padlock;
+        if (
+          inventory.keyIds.has(pad.config.keyId) &&
+          doorSystem.unlockPadlock(pad)
+        ) {
+          inventory.keyIds.delete(pad.config.keyId);
+          const keyIdx = inventory.keys.indexOf(pad.config.keyLabel);
+          if (keyIdx !== -1) inventory.keys.splice(keyIdx, 1);
+
+          const hotbarIdx = inventory.hotbar.findIndex(
+            (slotItem) => slotItem && slotItem.config.id === pad.config.keyId
+          );
+          if (hotbarIdx !== -1) inventory.hotbar[hotbarIdx] = null;
+
+          currentDoorTarget = null;
+          updateHud();
+        }
+        return;
+      }
+
+      if (currentDoorTarget.kind === 'door') {
+        doorSystem.toggle();
+        updateHud();
+      }
     }
   }
 
@@ -207,6 +249,7 @@ async function startApp() {
     } else if (item.config.type === 'flashlight') {
       flashlight.lock();
     } else if (item.config.type === 'key') {
+      inventory.keyIds.delete(item.config.id);
       const keyIdx = inventory.keys.indexOf(item.config.label);
       if (keyIdx !== -1) inventory.keys.splice(keyIdx, 1);
     }
@@ -245,6 +288,7 @@ async function startApp() {
     }
   });
 
+  //AI Generate buatkan pintu yang seram tapi resolusi dan qualitynya tidak terlalu tinggi
   //ai Modify - Bangun tembok dan pintu horor coklat low-poly ke dalam scene
   doorSystem = loadHorrorDoor(scene);
 
@@ -306,11 +350,21 @@ async function startApp() {
       barricadeSystem.setHighlightedNail(hasCrowbar ? currentNailTarget : null);
     }
 
-    //ai Modify - Perbarui animasi buka-tutup pintu coklat dan deteksi target pintu tiap frame
+    //ai Modify - Perbarui animasi buka gembok, pintu coklat, dan sorot gembok target tiap frame
     if (doorSystem) {
       doorSystem.update(deltaSeconds);
       currentDoorTarget =
-        !currentItemTarget && !currentNailTarget && doorSystem.findTarget(camera);
+        !currentItemTarget && !currentNailTarget
+          ? doorSystem.findTarget(camera, inventory.keyIds)
+          : null;
+      const targetPadlock =
+        currentDoorTarget &&
+        currentDoorTarget.kind === 'padlock' &&
+        currentDoorTarget.padlock &&
+        inventory.keyIds.has(currentDoorTarget.padlock.config.keyId)
+          ? currentDoorTarget.padlock
+          : null;
+      doorSystem.setHighlightedPadlock(targetPadlock);
     }
 
     if (currentItemTarget) {
@@ -329,11 +383,22 @@ async function startApp() {
       }
       promptEl.style.display = 'block';
     } else if (currentDoorTarget && doorSystem) {
-      //ai Modify - Tampilkan prompt buka atau tutup pintu saat crosshair mengarah ke pintu coklat
-      crosshairEl.classList.add('active');
-      promptEl.textContent = doorSystem.isOpen()
-        ? '[E / Klik] Tutup Pintu'
-        : '[E / Klik] Buka Pintu';
+      if (currentDoorTarget.kind === 'padlock' && currentDoorTarget.padlock) {
+        const pad = currentDoorTarget.padlock;
+        if (inventory.keyIds.has(pad.config.keyId)) {
+          crosshairEl.classList.add('active');
+          promptEl.textContent = `[E / Klik] Buka ${pad.config.label} (${pad.config.keyLabel})`;
+        } else {
+          crosshairEl.classList.remove('active');
+          promptEl.textContent = `Terkunci! Butuh ${pad.config.keyLabel} (${doorSystem.getLockedCount()}/${doorSystem.totalPadlocks} gembok)`;
+        }
+      } else {
+        //ai Modify - Tampilkan prompt buka atau tutup pintu saat semua gembok sudah terbuka
+        crosshairEl.classList.add('active');
+        promptEl.textContent = doorSystem.isOpen()
+          ? '[E / Klik] Tutup Pintu'
+          : '[E / Klik] Buka Pintu';
+      }
       promptEl.style.display = 'block';
     } else {
       crosshairEl.classList.remove('active');
