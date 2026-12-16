@@ -6,7 +6,7 @@ import {
   setupWindowResize,
 } from './core/renderer.js';
 import { buildDemoScene } from './world/demoScene.js';
-//ai Modify - Sambungkan kontrol jalan FPP, crowbar tangan, loader item, dan barikade tembok berpapan ke main loop
+// AI MOD - Sambungkan kontrol jalan FPP, crowbar tangan, loader item, dan barikade tembok berpapan ke main loop
 import {
   setupFppMouseLook,
   setupFppMovement,
@@ -15,23 +15,25 @@ import {
 } from './player/fppCamera.js';
 import { loadGameItems } from './world/items.js';
 import { loadBarricade } from './world/barricade.js';
-//AI Generate buatkan pintu yang seram tapi resolusi dan qualitynya tidak terlalu tinggi
-//ai Modify - Import modul pintu kayu horor coklat dan temboknya
+// AI GEN - Buatkan pintu yang seram tapi resolusi dan qualitynya tidak terlalu tinggi
+// AI MOD - Import modul pintu kayu horor coklat dan temboknya
 import { loadHorrorDoor } from './world/door.js';
 // AIGEN - Import modul hantu/monster untuk memuat identitas dan data runtime monster ke scene
 import { loadMonsters } from './world/monsters.js';
+// AI GEN - Import pembangun level labirin enclosed dari level_kit.glb
+import { buildRandomizedLevel } from './world/levelBuilder.js';
 import { ITEM_CONFIGS } from './config.js';
 
-// AIFIX - Kenapa error dan layar menjadi hitam agak nge glitch, di console ada
-//         kesalahan pada WebGPU
+// AI FIX - Kenapa error dan layar menjadi hitam agak nge glitch, di console ada kesalahan pada WebGPU
 async function startApp() {
   const scene = createScene();
   const camera = createCamera();
-  //ai Modify - Masukkan kamera ke scene supaya model crowbar di tangan FPP ikut ter-render
+  // AI MOD - Masukkan kamera ke scene supaya model crowbar di tangan FPP ikut ter-render
   scene.add(camera);
   const renderer = createRenderer();
 
-  //ai Modify - Simpan status kepemilikan crowbar, item, barikade papan, dan pintu horor
+  // AI MOD - Simpan status kepemilikan crowbar, item, level acak, barikade papan, dan pintu horor
+  let levelSystem = null;
   let barricadeSystem = null;
   let doorSystem = null;
   let itemSystem = null;
@@ -40,20 +42,33 @@ async function startApp() {
   let heldCrowbar = null;
   let hasCrowbar = false;
 
+  // AI MOD - Baca seed acak dari URL (?seed=...) atau buat seed acak baru untuk generator labirin
+  const urlParams = new URLSearchParams(window.location.search);
+  const rawSeed = urlParams.get('seed');
+  const levelSeed =
+    rawSeed !== null && rawSeed !== ''
+      ? Number(rawSeed)
+      : Math.floor(Math.random() * 1e9);
+
   buildDemoScene(scene);
   setupFppMouseLook(camera, renderer.domElement);
-  //ai Modify - Aktifkan gerak jalan pemain sambil cek collider tembok, papan barikade, dan pintu horor
-  const updateMovement = setupFppMovement(camera, () => {
-    const colliders = [];
-    if (barricadeSystem) colliders.push(...barricadeSystem.getColliders());
-    if (doorSystem) colliders.push(...doorSystem.getColliders());
-    return colliders;
-  });
+  // AI MOD - Aktifkan gerak jalan pemain sambil cek collider tembok labirin, papan barikade, dan pintu horor
+  const updateMovement = setupFppMovement(
+    camera,
+    () => {
+      const colliders = [];
+      if (levelSystem) colliders.push(...levelSystem.getColliders());
+      if (barricadeSystem) colliders.push(...barricadeSystem.getColliders());
+      if (doorSystem) colliders.push(...doorSystem.getColliders());
+      return colliders;
+    },
+    () => (levelSystem ? levelSystem.getBounds() : null)
+  );
   setupWindowResize(camera, renderer);
 
   await renderer.init();
 
-  //ai Modify - Hubungkan elemen HUD inventori dan siapkan penghitung kunci serta baterai
+  // AI MOD - Hubungkan elemen HUD inventori dan siapkan penghitung kunci serta baterai
   const crosshairEl = document.getElementById('crosshair');
   const promptEl = document.getElementById('interact-prompt');
   const hudCrowbarEl = document.getElementById('hud-crowbar');
@@ -91,10 +106,10 @@ async function startApp() {
 
   let currentItemTarget = null;
   let currentNailTarget = null;
-  //ai Modify - Status target gembok atau pintu coklat yang sedang dibidik
+  // AI MOD - Status target gembok atau pintu coklat yang sedang dibidik
   let currentDoorTarget = null;
 
-  //ai Modify - Perbarui tulisan status crowbar, sisa paku di papan, kunci, dan baterai di HUD
+  // AI MOD - Perbarui tulisan status crowbar, sisa paku di papan, kunci, dan baterai di HUD
   function updateHud() {
     hudCrowbarEl.textContent = hasCrowbar
       ? 'Crowbar: Terpasang (siap cabut paku)'
@@ -163,7 +178,7 @@ async function startApp() {
 
   updateHud();
 
-  //ai Modify - Buat aksi ambil item (kunci, baterai, crowbar) dan cabut paku satu per satu pakai crowbar
+  // AI MOD - Buat aksi ambil item (kunci, baterai, crowbar) dan cabut paku satu per satu pakai crowbar
   function triggerInteract() {
     if (itemSystem && currentItemTarget) {
       const picked = currentItemTarget;
@@ -204,7 +219,7 @@ async function startApp() {
       return;
     }
 
-    //ai Modify - Buka gembok satu per satu pakai kunci yang sesuai warna lalu buka/tutup pintu horor
+    // AI MOD - Buka gembok satu per satu pakai kunci yang sesuai warna lalu buka/tutup pintu horor
     if (doorSystem && currentDoorTarget) {
       if (currentDoorTarget.kind === 'padlock' && currentDoorTarget.padlock) {
         const pad = currentDoorTarget.padlock;
@@ -261,7 +276,7 @@ async function startApp() {
     updateHud();
   }
 
-  //ai Modify - Jalankan interaksi ambil item (E), quick-flash (F), pilih slot hotbar (1-3), dan jatuhkan item (R)
+  // AI MOD - Jalankan interaksi ambil item (E), quick-flash (F), pilih slot hotbar (1-3), dan jatuhkan item (R)
   window.addEventListener('keydown', (event) => {
     if (event.code === 'KeyE') {
       triggerInteract();
@@ -292,11 +307,10 @@ async function startApp() {
     }
   });
 
-  //AI Generate buatkan pintu yang seram tapi resolusi dan qualitynya tidak terlalu tinggi
-  //ai Modify - Bangun tembok dan pintu horor coklat low-poly ke dalam scene
-  doorSystem = loadHorrorDoor(scene);
+  // AI GEN - Muat level acak enclosed (level_kit.glb) beserta rig pintu keluar horor
+  const levelPromise = buildRandomizedLevel(scene, { seed: levelSeed });
 
-  //ai Modify - Muat semua model 3D item dan barikade sekaligus sambil tampilkan progres loading di HUD
+  // AI MOD - Muat semua model 3D item dan barikade sekaligus sambil tampilkan progres loading di HUD
   const itemsPromise = loadGameItems(scene, (loaded, total) => {
     if (hudLoadingEl) {
       hudLoadingEl.textContent = `Memuat model 3D... (${loaded}/${total})`;
@@ -307,11 +321,17 @@ async function startApp() {
   // AIGEN - Muat entitas dan data hantu/monster dari MONSTER_CONFIGS
   const monsterPromise = loadMonsters(scene);
 
-  Promise.all([itemsPromise, barricadePromise, monsterPromise])
-    .then(([items, barricade, monsters]) => {
+  // AI MOD - Gabungkan pemuatan level, item, barikade, dan monster dalam Promise.all
+  Promise.all([levelPromise, itemsPromise, barricadePromise, monsterPromise])
+    .then(([level, items, barricade, monsters]) => {
+      levelSystem = level;
       itemSystem = items;
       barricadeSystem = barricade;
       monsterSystem = monsters;
+      doorSystem = loadHorrorDoor(scene, level.exitDoorRig);
+      console.info(
+        `Level generated (seed=${level.layout.seed}): ${level.layout.cells.length} tiles, ${level.layout.rooms.length} medium room(s), ${level.layout.lamps.length} ceiling lamps`
+      );
       updateHud();
 
       if (hudLoadingEl) {
@@ -329,7 +349,7 @@ async function startApp() {
       }
     });
 
-  //ai Modify - Perbarui pergerakan, animasi item, ayunan crowbar, jatuhnya papan, dan teks prompt tiap frame
+  // AI MOD - Perbarui pergerakan, animasi item, ayunan crowbar, jatuhnya papan, dan teks prompt tiap frame
   let lastTime = performance.now();
 
   function renderFrame(now) {
@@ -339,6 +359,11 @@ async function startApp() {
 
     updateMovement(deltaSeconds);
     flashlight.update(deltaSeconds);
+
+    // AI MOD - Perbarui pool lampu atap terdekat mengikuti posisi pemain
+    if (levelSystem) {
+      levelSystem.update(camera.position);
+    }
 
     if (heldCrowbar) {
       heldCrowbar.update(deltaSeconds, elapsedSeconds);
@@ -357,7 +382,7 @@ async function startApp() {
       barricadeSystem.setHighlightedNail(hasCrowbar ? currentNailTarget : null);
     }
 
-    //ai Modify - Perbarui animasi buka gembok, pintu coklat, dan sorot gembok target tiap frame
+    // AI MOD - Perbarui animasi buka gembok, pintu coklat, dan sorot gembok target tiap frame
     if (doorSystem) {
       doorSystem.update(deltaSeconds);
       currentDoorTarget =
@@ -405,7 +430,7 @@ async function startApp() {
           promptEl.textContent = `Terkunci! Butuh ${pad.config.keyLabel} (${doorSystem.getLockedCount()}/${doorSystem.totalPadlocks} gembok)`;
         }
       } else {
-        //ai Modify - Tampilkan prompt buka atau tutup pintu saat semua gembok sudah terbuka
+        // AI MOD - Tampilkan prompt buka atau tutup pintu saat semua gembok sudah terbuka
         crosshairEl.classList.add('active');
         promptEl.textContent = doorSystem.isOpen()
           ? '[E / Klik] Tutup Pintu'

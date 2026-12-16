@@ -1,10 +1,10 @@
-//ai Modify - Buatkan sistem untuk memasukkan model 3D kunci, baterai, dan crowbar ke dalam game
+// AI MOD - Buatkan sistem untuk memasukkan model 3D kunci, baterai, dan crowbar ke dalam game
 import * as THREE from 'three/webgpu';
 import { ITEM_CONFIGS, PLAYER_CONFIG } from '../config.js';
 // AI MOD - Gunakan model low-poly prosedural agar ringan dan sesuai gaya game horor low-res
 import { createLowPolyItem } from './lowPolyItems.js';
 
-//ai Modify - Buatkan pedestal penyangga untuk menaruh setiap item 3D agar terlihat jelas
+// AI MOD - Buatkan pedestal penyangga untuk menaruh setiap item 3D agar terlihat jelas
 function createPedestal(scene, config) {
   const height = config.pedestalHeight ?? 0.85;
   const geo = new THREE.CylinderGeometry(0.28, 0.34, height, 16);
@@ -19,16 +19,16 @@ function createPedestal(scene, config) {
   return pedestal;
 }
 
-//ai Modify - Muat semua model 3D item low-poly ke scene lengkap dengan cahaya sorot dan hitbox pengambilan
+// AI MOD - Muat semua model 3D item low-poly ke scene lengkap dengan cahaya sorot dan hitbox pengambilan
 export async function loadGameItems(scene, onProgress) {
   const items = [];
   const hitboxes = [];
   const raycaster = new THREE.Raycaster();
   const screenCenter = new THREE.Vector2(0, 0);
 
-  // Cahaya khusus di area item agar detail logam kunci & baterai terlihat
-  const itemSpotLight = new THREE.PointLight(0xfff1d6, 3.5, 10, 1.5);
-  itemSpotLight.position.set(0, 2.4, -3.0);
+  // AI FIX - Batasi jarak cahaya area item agar detail logam kunci dan baterai terlihat tanpa menembus tembok utara ke labirin
+  const itemSpotLight = new THREE.PointLight(0xfff1d6, 3.2, 4.5, 1.6);
+  itemSpotLight.position.set(0, 2.5, -2.8);
   scene.add(itemSpotLight);
 
   let loadedCount = 0;
@@ -47,13 +47,13 @@ export async function loadGameItems(scene, onProgress) {
     );
     container.add(modelGroup);
 
-    // Hitbox transparan agar item tipis seperti kunci tetap mudah diarahkan crosshair
+    // AI MOD - Buat hitbox transparan agar item tipis seperti kunci tetap mudah diarahkan crosshair
     const hitboxGeo = new THREE.SphereGeometry(0.32, 8, 8);
     const hitboxMat = new THREE.MeshBasicMaterial({ visible: false });
     const hitbox = new THREE.Mesh(hitboxGeo, hitboxMat);
     container.add(hitbox);
 
-    // Cahaya aksen tipis di sekitar masing-masing item
+    // AI MOD - Tambahkan cahaya aksen tipis di sekitar masing-masing item
     const glowLight = new THREE.PointLight(config.glowColor, 0.7, 2.0, 2);
     glowLight.position.set(0, 0.15, 0);
     container.add(glowLight);
@@ -84,7 +84,7 @@ export async function loadGameItems(scene, onProgress) {
   return {
     items,
 
-    //ai Modify - Buat item berputar dan melayang pelan di atas pedestal sebelum diambil
+    // AI MOD - Buat item berputar dan melayang pelan di atas pedestal sebelum diambil
     update(elapsedSeconds) {
       for (let i = 0; i < items.length; i += 1) {
         const item = items[i];
@@ -96,7 +96,7 @@ export async function loadGameItems(scene, onProgress) {
       }
     },
 
-    //ai Modify - Deteksi item yang dibidik crosshair atau saat pemain berdiri dekat di depannya
+    // AI MOD - Deteksi item yang dibidik crosshair atau saat pemain berdiri dekat di depannya
     findTargetItem(camera) {
       raycaster.setFromCamera(screenCenter, camera);
       raycaster.far = PLAYER_CONFIG.interactDistance;
@@ -109,7 +109,7 @@ export async function loadGameItems(scene, onProgress) {
         }
       }
 
-      // Fallback jarak dekat: jika pemain berdiri tepat di depan item dan menghadap ke arahnya
+      // AI MOD - Fallback jarak dekat saat pemain berdiri tepat di depan item dan menghadap ke arahnya
       const camForward = new THREE.Vector3();
       camera.getWorldDirection(camForward);
       camForward.y = 0;
@@ -137,7 +137,7 @@ export async function loadGameItems(scene, onProgress) {
       return closestItem;
     },
 
-    //ai Modify - Hilangkan item dari scene saat pemain mengambilnya
+    // AI MOD - Hilangkan item dari scene saat pemain mengambilnya
     collectItem(item) {
       if (!item || item.collected) return false;
       item.collected = true;

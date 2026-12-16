@@ -9,7 +9,7 @@ export function createScene() {
   return scene;
 }
 
-// AIFIX - Kenapa saat kamera digeser kiri dan kanan, ia miring ke bawah, kadang juga ke atas?
+// AI FIX - Kenapa saat kamera digeser kiri dan kanan, ia miring ke bawah, kadang juga ke atas?
 export function createCamera() {
   const aspect = window.innerWidth / window.innerHeight;
   const camera = new THREE.PerspectiveCamera(
@@ -19,7 +19,8 @@ export function createCamera() {
     CAMERA_CONFIG.far
   );
   camera.position.set(0, CAMERA_CONFIG.eyeHeight, 0);
-  camera.rotation.order = 'YXZ'; // Wajib untuk FPP agar tidak miring saat menoleh
+  // AI FIX - Atur urutan rotasi YXZ pada kamera agar tidak miring saat menoleh
+  camera.rotation.order = 'YXZ';
   return camera;
 }
 
@@ -28,6 +29,8 @@ export function createRenderer() {
   const renderer = new THREE.WebGPURenderer({ antialias: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // AI FIX - Aktifkan shadowMap agar tembok dan pintu memblokir cahaya lampu sehingga tidak menembus tembok
+  renderer.shadowMap.enabled = true;
   document.body.appendChild(renderer.domElement);
   return renderer;
 }
