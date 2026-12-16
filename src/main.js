@@ -18,6 +18,8 @@ import { loadBarricade } from './world/barricade.js';
 //AI Generate buatkan pintu yang seram tapi resolusi dan qualitynya tidak terlalu tinggi
 //ai Modify - Import modul pintu kayu horor coklat dan temboknya
 import { loadHorrorDoor } from './world/door.js';
+// AIGEN - Import modul hantu/monster untuk memuat identitas dan data runtime monster ke scene
+import { loadMonsters } from './world/monsters.js';
 import { ITEM_CONFIGS } from './config.js';
 
 // AIFIX - Kenapa error dan layar menjadi hitam agak nge glitch, di console ada
@@ -33,6 +35,8 @@ async function startApp() {
   let barricadeSystem = null;
   let doorSystem = null;
   let itemSystem = null;
+  // AIGEN - Simpan sistem data dan entitas hantu/monster
+  let monsterSystem = null;
   let heldCrowbar = null;
   let hasCrowbar = false;
 
@@ -300,11 +304,14 @@ async function startApp() {
   });
 
   const barricadePromise = loadBarricade(scene);
+  // AIGEN - Muat entitas dan data hantu/monster dari MONSTER_CONFIGS
+  const monsterPromise = loadMonsters(scene);
 
-  Promise.all([itemsPromise, barricadePromise])
-    .then(([items, barricade]) => {
+  Promise.all([itemsPromise, barricadePromise, monsterPromise])
+    .then(([items, barricade, monsters]) => {
       itemSystem = items;
       barricadeSystem = barricade;
+      monsterSystem = monsters;
       updateHud();
 
       if (hudLoadingEl) {
@@ -365,6 +372,11 @@ async function startApp() {
           ? currentDoorTarget.padlock
           : null;
       doorSystem.setHighlightedPadlock(targetPadlock);
+    }
+
+    // AIGEN - Perbarui status, jarak ke pemain, dan orientasi billboard hantu/monster tiap frame
+    if (monsterSystem) {
+      monsterSystem.update(deltaSeconds, elapsedSeconds, camera);
     }
 
     if (currentItemTarget) {
