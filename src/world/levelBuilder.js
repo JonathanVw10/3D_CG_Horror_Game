@@ -7,6 +7,8 @@ import { createLightmapBaker } from './lightmapBaker.js';
 
 const WALL_SEGMENT_SCALE_Z =
   (LEVEL_CONFIG.cellSize - LEVEL_CONFIG.wallThickness) / LEVEL_CONFIG.cellSize;
+// AI MOD - Ukuran chunk 16x16 meter (4x4 sel) agar kamera berjarak far 24m bisa melakukan frustum culling pada bagian labirin yang jauh
+const CHUNK_SIZE = 16;
 
 // AI GEN - Ambil referensi objek template dari level_kit.glb berdasarkan namanya
 function getTemplateMap(root) {
@@ -249,36 +251,57 @@ export async function buildRandomizedLevel(
   levelGroup.name = 'GeneratedLevel';
   scene.add(levelGroup);
 
-  const floorTransforms = [];
-  const ceilingNormalTransforms = [];
-  const ceilingLampTransforms = [];
+  // AI MOD - Kelompokkan transform lantai, atap, lampu, tembok, dan sudut ke dalam chunk 16x16m agar frustum culling efektif pada camera.far 24m
+  const chunkMap = new Map();
+
+  function getChunk(wx, wz) {
+    const cx = Math.floor(wx / CHUNK_SIZE);
+    const cz = Math.floor(wz / CHUNK_SIZE);
+    const key = `${cx},${cz}`;
+    let chunk = chunkMap.get(key);
+    if (!chunk) {
+      chunk = {
+        floorTransforms: [],
+        ceilingNormalTransforms: [],
+        ceilingLampTransforms: [],
+        wallTransforms: [],
+        cornerTransforms: [],
+      };
+      chunkMap.set(key, chunk);
+    }
+    return chunk;
+  }
 
   for (const cell of layout.cells) {
-    floorTransforms.push({ x: cell.worldX - 2, y: 0, z: cell.worldZ + 2 });
+    const chunk = getChunk(cell.worldX, cell.worldZ);
+    chunk.floorTransforms.push({ x: cell.worldX - 2, y: 0, z: cell.worldZ + 2 });
     const ceilingTransform = {
       x: cell.worldX - 2,
       y: config.wallHeight,
       z: cell.worldZ + 2,
     };
     if (cell.hasLamp) {
-      ceilingLampTransforms.push(ceilingTransform);
+      chunk.ceilingLampTransforms.push(ceilingTransform);
     } else {
-      ceilingNormalTransforms.push(ceilingTransform);
+      chunk.ceilingNormalTransforms.push(ceilingTransform);
     }
   }
 
-  const cornerTransforms = layout.corners.map((corner) => ({
-    x: corner.x - 0.25,
-    y: 0,
-    z: corner.z + 0.25,
-  }));
+  for (const corner of layout.corners) {
+    const chunk = getChunk(corner.x, corner.z);
+    chunk.cornerTransforms.push({
+      x: corner.x - 0.25,
+      y: 0,
+      z: corner.z + 0.25,
+    });
+  }
 
-  const wallTransforms = [];
   const doorWalls = [];
 
   for (const wall of layout.walls) {
     if (wall.type === 'wall') {
-      wallTransforms.push(
+      const chunk = getChunk(wall.x, wall.z);
+      chunk.wallTransforms.push(
         wall.orientation === 'ns'
           ? {
               x: wall.x - 0.25,
@@ -300,49 +323,76 @@ export async function buildRandomizedLevel(
     }
   }
 
-  // AI GEN - Bake uv1 untuk seluruh geometri statis lantai, atap, lampu atap, tembok, dan pilar sudut
-  const floorGeom = buildMergedBakedGeometry(
-    [{ templateObj: templates.Floor, transforms: floorTransforms }],
-    baker,
-    (axis) => axis === 'py'
-  );
-
-  const ceilingGeom = buildMergedBakedGeometry(
-    [
-      {
-        templateObj: templates.Ceiling_Normal,
-        transforms: ceilingNormalTransforms,
-      },
-      {
-        templateObj: templates.Ceiling_Lamp,
-        transforms: ceilingLampTransforms,
-        meshFilter: (m) => m.material?.name === 'Ceiling_Tile',
-      },
-    ],
-    baker,
-    (axis) => axis === 'ny'
-  );
-
-  const lampGlowGeom = buildMergedBakedGeometry(
-    [
-      {
-        templateObj: templates.Ceiling_Lamp,
-        transforms: ceilingLampTransforms,
-        meshFilter: (m) => m.material?.name === 'Lamp_Glow',
-      },
-    ],
-    null,
-    null
-  );
-
-  const wallAndCornersGeom = buildMergedBakedGeometry(
-    [
-      { templateObj: templates.Wall, transforms: wallTransforms },
-      { templateObj: templates.Corner_Piece, transforms: cornerTransforms },
-    ],
-    baker,
-    null
-  );
+  // AI MOD - Bake uv1 dan gabungkan geometri per chunk 16x16m agar mesh di luar bubble kabut dilewati oleh frustum culling
+  const chunkGeoms = [];
+  for (const chunk of chunkMap.values()) {
+    const entry = {
+      floorGeom:
+        chunk.floorTransforms.length > 0
+          ? buildMergedBakedGeometry(
+              [
+                {
+                  templateObj: templates.Floor,
+                  transforms: chunk.floorTransforms,
+                },
+              ],
+              baker,
+              (axis) => axis === 'py'
+            )
+          : null,
+      ceilingGeom:
+        chunk.ceilingNormalTransforms.length > 0 ||
+        chunk.ceilingLampTransforms.length > 0
+          ? buildMergedBakedGeometry(
+              [
+                {
+                  templateObj: templates.Ceiling_Normal,
+                  transforms: chunk.ceilingNormalTransforms,
+                },
+                {
+                  templateObj: templates.Ceiling_Lamp,
+                  transforms: chunk.ceilingLampTransforms,
+                  meshFilter: (m) => m.material?.name === 'Ceiling_Tile',
+                },
+              ],
+              baker,
+              (axis) => axis === 'ny'
+            )
+          : null,
+      lampGlowGeom:
+        chunk.ceilingLampTransforms.length > 0
+          ? buildMergedBakedGeometry(
+              [
+                {
+                  templateObj: templates.Ceiling_Lamp,
+                  transforms: chunk.ceilingLampTransforms,
+                  meshFilter: (m) => m.material?.name === 'Lamp_Glow',
+                },
+              ],
+              null,
+              null
+            )
+          : null,
+      wallAndCornersGeom:
+        chunk.wallTransforms.length > 0 || chunk.cornerTransforms.length > 0
+          ? buildMergedBakedGeometry(
+              [
+                {
+                  templateObj: templates.Wall,
+                  transforms: chunk.wallTransforms,
+                },
+                {
+                  templateObj: templates.Corner_Piece,
+                  transforms: chunk.cornerTransforms,
+                },
+              ],
+              baker,
+              null
+            )
+          : null,
+    };
+    chunkGeoms.push(entry);
+  }
 
   // AI GEN - Siapkan juga geometri Door_Wall (barikade & pintu keluar) sebelum tekstur lightmap di-finalize
   const bakedDoorEntries = [];
@@ -406,10 +456,20 @@ export async function buildRandomizedLevel(
   const ceilingBakedMat = makeBakedMaterial(ceilingTileMat, lightMapTex);
   const wallBakedMat = makeBakedMaterial(wallBaseMat, lightMapTex);
 
-  levelGroup.add(new THREE.Mesh(floorGeom, floorBakedMat));
-  levelGroup.add(new THREE.Mesh(ceilingGeom, ceilingBakedMat));
-  levelGroup.add(new THREE.Mesh(lampGlowGeom, lampGlowMat));
-  levelGroup.add(new THREE.Mesh(wallAndCornersGeom, wallBakedMat));
+  for (const chunk of chunkGeoms) {
+    if (chunk.floorGeom) {
+      levelGroup.add(new THREE.Mesh(chunk.floorGeom, floorBakedMat));
+    }
+    if (chunk.ceilingGeom) {
+      levelGroup.add(new THREE.Mesh(chunk.ceilingGeom, ceilingBakedMat));
+    }
+    if (chunk.lampGlowGeom) {
+      levelGroup.add(new THREE.Mesh(chunk.lampGlowGeom, lampGlowMat));
+    }
+    if (chunk.wallAndCornersGeom) {
+      levelGroup.add(new THREE.Mesh(chunk.wallAndCornersGeom, wallBakedMat));
+    }
+  }
 
   for (const doorWallMesh of bakedDoorEntries) {
     doorWallMesh.material = wallBakedMat;

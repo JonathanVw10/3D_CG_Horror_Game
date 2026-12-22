@@ -200,9 +200,13 @@ export function attachCrowbarToCamera(camera, crowbarModel) {
   let isSwinging = false;
 
   return {
+    // AI MOD - Ubah visibilitas crowbar di tangan tanpa perlu melepas atau memasang ulang mesh ke kamera
+    setVisible(visible) {
+      handPivot.visible = Boolean(visible);
+    },
     // AI GEN - Hapus model crowbar dari tangan kamera saat dijatuhkan
     remove() {
-      camera.remove(handPivot);
+      handPivot.visible = false;
     },
     // AI MOD - Mainkan animasi ayunan crowbar saat mencabut paku
     swing() {

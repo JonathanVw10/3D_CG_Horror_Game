@@ -254,7 +254,12 @@ async function startApp() {
       if (itemSystem.collectItem(picked)) {
         if (picked.config.type === 'crowbar') {
           hasCrowbar = true;
-          heldCrowbar = attachCrowbarToCamera(camera, picked.modelGroup);
+          // AI MOD - Tampilkan model crowbar yang sudah terpasang di kamera agar bebas stutter saat mengambil item
+          if (heldCrowbar) {
+            heldCrowbar.setVisible(true);
+          } else {
+            heldCrowbar = attachCrowbarToCamera(camera, picked.modelGroup);
+          }
         } else if (picked.config.type === 'key') {
           inventory.keys.push(picked.config.label);
           inventory.keyIds.add(picked.config.id);
@@ -329,10 +334,9 @@ async function startApp() {
 
     if (item.config.type === 'crowbar') {
       hasCrowbar = false;
-      // AI FIX - Hapus model crowbar dari tangan pemain saat dijatuhkan
+      // AI FIX - Sembunyikan model crowbar di tangan pemain saat dijatuhkan tanpa menghapusnya dari scene graph
       if (heldCrowbar) {
-        heldCrowbar.remove();
-        heldCrowbar = null;
+        heldCrowbar.setVisible(false);
       }
     } else if (item.config.type === 'flashlight') {
       flashlight.lock();
@@ -401,6 +405,12 @@ async function startApp() {
       barricadeSystem = barricade;
       monsterSystem = monsters;
       doorSystem = loadHorrorDoor(scene, level.exitDoorRig);
+      // AI MOD - Pasang model crowbar ke kamera sejak awal dalam keadaan tersembunyi agar tidak terjadi lag saat pertama kali diambil
+      const crowbarItem = items.items.find((i) => i.config.type === 'crowbar');
+      if (crowbarItem && !heldCrowbar) {
+        heldCrowbar = attachCrowbarToCamera(camera, crowbarItem.modelGroup);
+        heldCrowbar.setVisible(false);
+      }
       console.info(
         `Level generated (seed=${level.layout.seed}): ${level.layout.cells.length} tiles, ${level.layout.rooms.length} medium room(s), ${level.layout.lamps.length} ceiling lamps`
       );
@@ -454,7 +464,7 @@ async function startApp() {
       levelSystem.update(camera.position);
     }
 
-    if (heldCrowbar) {
+    if (hasCrowbar && heldCrowbar) {
       heldCrowbar.update(deltaSeconds, elapsedSeconds);
     }
 
