@@ -53,11 +53,7 @@ export async function loadGameItems(scene, onProgress) {
     const hitbox = new THREE.Mesh(hitboxGeo, hitboxMat);
     container.add(hitbox);
 
-    // AI MOD - Tambahkan cahaya aksen tipis di sekitar masing-masing item
-    const glowLight = new THREE.PointLight(config.glowColor, 0.7, 2.0, 2);
-    glowLight.position.set(0, 0.15, 0);
-    container.add(glowLight);
-
+    // AI MOD - Hapus glowLight per-item agar scene lebih ringan
     scene.add(container);
 
     const itemEntry = {
@@ -137,23 +133,21 @@ export async function loadGameItems(scene, onProgress) {
       return closestItem;
     },
 
-    // AI MOD - Hilangkan item dari scene saat pemain mengambilnya
+    // AI MOD - Sembunyikan item saat diambil
     collectItem(item) {
       if (!item || item.collected) return false;
       item.collected = true;
       item.container.visible = false;
-      scene.remove(item.container);
       return true;
     },
 
-    // AI GEN - Jatuhkan item dari hotbar tepat di bawah posisi pemain
+    // AI MOD - Tampilkan kembali item di bawah pemain saat dijatuhkan
     dropItem(item, playerPosition) {
       if (!item) return false;
       item.collected = false;
       item.baseY = 0.25;
       item.container.position.set(playerPosition.x, 0.25, playerPosition.z);
       item.container.visible = true;
-      scene.add(item.container);
       return true;
     },
   };
