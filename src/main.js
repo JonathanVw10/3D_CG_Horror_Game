@@ -20,7 +20,9 @@ import { loadBarricade } from './world/barricade.js';
 import { loadHorrorDoor } from './world/door.js';
 // AIGEN - Import modul hantu/monster untuk memuat identitas dan data runtime monster ke scene
 import { loadMonsters } from './world/monsters.js';
-import { ITEM_CONFIGS } from './config.js';
+//ai Modify - Import modul Main Menu bertema horor dan modal Kreator/Kontrol
+import { setupMainMenu } from './ui/mainMenu.js';
+import { CAMERA_CONFIG, ITEM_CONFIGS } from './config.js';
 
 // AIFIX - Kenapa error dan layar menjadi hitam agak nge glitch, di console ada
 //         kesalahan pada WebGPU
@@ -40,15 +42,40 @@ async function startApp() {
   let heldCrowbar = null;
   let hasCrowbar = false;
 
-  buildDemoScene(scene);
-  setupFppMouseLook(camera, renderer.domElement);
-  //ai Modify - Aktifkan gerak jalan pemain sambil cek collider tembok, papan barikade, dan pintu horor
-  const updateMovement = setupFppMovement(camera, () => {
-    const colliders = [];
-    if (barricadeSystem) colliders.push(...barricadeSystem.getColliders());
-    if (doorSystem) colliders.push(...doorSystem.getColliders());
-    return colliders;
+  //ai Modify - Inisialisasi Main Menu & sambungkan status bermain ke kontrol kamera dan HUD
+  let mouseLook = null;
+  const menu = setupMainMenu({
+    onStart() {
+      camera.position.set(0, CAMERA_CONFIG.eyeHeight, 0);
+      if (mouseLook) mouseLook.resetLook();
+      updateHud();
+      try {
+        const lockPromise = renderer.domElement.requestPointerLock();
+        if (lockPromise && typeof lockPromise.catch === 'function') {
+          lockPromise.catch(() => {});
+        }
+      } catch (_) {
+        // Abaikan jika pointer lock tidak didukung oleh container
+      }
+    },
+    onResume() {
+      updateHud();
+    },
   });
+
+  buildDemoScene(scene);
+  mouseLook = setupFppMouseLook(camera, renderer.domElement, () => menu.isPlaying());
+  //ai Modify - Aktifkan gerak jalan pemain sambil cek collider tembok, papan barikade, dan pintu horor
+  const updateMovement = setupFppMovement(
+    camera,
+    () => {
+      const colliders = [];
+      if (barricadeSystem) colliders.push(...barricadeSystem.getColliders());
+      if (doorSystem) colliders.push(...doorSystem.getColliders());
+      return colliders;
+    },
+    () => menu.isPlaying()
+  );
   setupWindowResize(camera, renderer);
 
   await renderer.init();
@@ -141,7 +168,8 @@ async function startApp() {
       }
     }
     if (flashBarContainerEl) {
-      flashBarContainerEl.style.display = flashlight.isUnlocked() ? 'flex' : 'none';
+      flashBarContainerEl.style.display =
+        menu.isPlaying() && flashlight.isUnlocked() ? 'flex' : 'none';
       const uses = flashlight.getUses();
       for (let i = 0; i < flashSegments.length; i += 1) {
         flashSegments[i].classList.toggle('empty', i >= uses);
@@ -261,8 +289,9 @@ async function startApp() {
     updateHud();
   }
 
-  //ai Modify - Jalankan interaksi ambil item (E), quick-flash (F), pilih slot hotbar (1-3), dan jatuhkan item (R)
+  //ai Modify - Jalankan interaksi ambil item (E), quick-flash (F), pilih slot hotbar (1-3), dan jatuhkan item (R) hanya saat bermain
   window.addEventListener('keydown', (event) => {
+    if (!menu.isPlaying()) return;
     if (event.code === 'KeyE') {
       triggerInteract();
     } else if (event.code === 'KeyF') {
@@ -285,6 +314,7 @@ async function startApp() {
 
   renderer.domElement.addEventListener('mousedown', (event) => {
     if (
+      menu.isPlaying() &&
       event.button === 0 &&
       document.pointerLockElement === renderer.domElement
     ) {
@@ -296,11 +326,12 @@ async function startApp() {
   //ai Modify - Bangun tembok dan pintu horor coklat low-poly ke dalam scene
   doorSystem = loadHorrorDoor(scene);
 
-  //ai Modify - Muat semua model 3D item dan barikade sekaligus sambil tampilkan progres loading di HUD
+  //ai Modify - Muat semua model 3D item dan barikade sekaligus sambil tampilkan progres loading di HUD & Main Menu
   const itemsPromise = loadGameItems(scene, (loaded, total) => {
     if (hudLoadingEl) {
       hudLoadingEl.textContent = `Memuat model 3D... (${loaded}/${total})`;
     }
+    menu.setLoadingStatus(`Memuat dunia 3D... (${loaded}/${total})`, 'loading');
   });
 
   const barricadePromise = loadBarricade(scene);
@@ -313,6 +344,7 @@ async function startApp() {
       barricadeSystem = barricade;
       monsterSystem = monsters;
       updateHud();
+      menu.setLoadingStatus('Dunia 3D siap', 'ready');
 
       if (hudLoadingEl) {
         hudLoadingEl.textContent = 'Semua model 3D siap';
@@ -323,6 +355,7 @@ async function startApp() {
     })
     .catch((err) => {
       console.error('Gagal memuat model 3D:', err);
+      menu.setLoadingStatus('Gagal memuat sebagian model 3D', 'error');
       if (hudLoadingEl) {
         hudLoadingEl.style.color = '#f87171';
         hudLoadingEl.textContent = 'Gagal memuat beberapa model 3D';
@@ -337,7 +370,22 @@ async function startApp() {
     lastTime = now;
     const elapsedSeconds = now / 1000;
 
-    updateMovement(deltaSeconds);
+    const playing = menu.isPlaying();
+
+    //ai Modify - Gerakkan kamera sinematik pelan saat berada di Main Menu awal
+    if (!playing && !menu.hasStarted()) {
+      camera.position.set(
+        Math.sin(elapsedSeconds * 0.25) * 0.35,
+        CAMERA_CONFIG.eyeHeight + Math.sin(elapsedSeconds * 0.45) * 0.04,
+        0.4 + Math.cos(elapsedSeconds * 0.22) * 0.15
+      );
+      camera.rotation.y = -0.22 + Math.sin(elapsedSeconds * 0.18) * 0.18;
+      camera.rotation.x = -0.04 + Math.cos(elapsedSeconds * 0.3) * 0.02;
+    }
+
+    if (playing) {
+      updateMovement(deltaSeconds);
+    }
     flashlight.update(deltaSeconds);
 
     if (heldCrowbar) {
@@ -346,14 +394,13 @@ async function startApp() {
 
     if (itemSystem) {
       itemSystem.update(elapsedSeconds);
-      currentItemTarget = itemSystem.findTargetItem(camera);
+      currentItemTarget = playing ? itemSystem.findTargetItem(camera) : null;
     }
 
     if (barricadeSystem) {
       barricadeSystem.update(deltaSeconds);
-      currentNailTarget = currentItemTarget
-        ? null
-        : barricadeSystem.findTarget(camera);
+      currentNailTarget =
+        playing && !currentItemTarget ? barricadeSystem.findTarget(camera) : null;
       barricadeSystem.setHighlightedNail(hasCrowbar ? currentNailTarget : null);
     }
 
@@ -361,7 +408,7 @@ async function startApp() {
     if (doorSystem) {
       doorSystem.update(deltaSeconds);
       currentDoorTarget =
-        !currentItemTarget && !currentNailTarget
+        playing && !currentItemTarget && !currentNailTarget
           ? doorSystem.findTarget(camera, inventory.keyIds)
           : null;
       const targetPadlock =
@@ -379,7 +426,10 @@ async function startApp() {
       monsterSystem.update(deltaSeconds, elapsedSeconds, camera);
     }
 
-    if (currentItemTarget) {
+    if (!playing) {
+      crosshairEl.classList.remove('active');
+      promptEl.style.display = 'none';
+    } else if (currentItemTarget) {
       crosshairEl.classList.add('active');
       promptEl.textContent = `[E] Ambil ${currentItemTarget.config.label}`;
       promptEl.style.display = 'block';

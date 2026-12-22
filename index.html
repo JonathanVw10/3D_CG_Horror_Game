@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3D Letnal Company — FPP</title>
+  <title>3D Letnal Company: FPP</title>
   <style>
     body { margin: 0; overflow: hidden; background: #111; font-family: system-ui, -apple-system, sans-serif; }
     /* //ai Modify - Buatkan tampilan crosshair, prompt interaksi [E], dan panel HUD inventori di pojok kiri bawah */
@@ -128,6 +128,330 @@
       font-size: 11px;
       color: #94a3b8;
     }
+
+    /* //ai Modify - Buatkan styling Main Menu bertema horor yang mengikuti aturan anti-slop:
+       palet terbatas (charcoal, bone, crimson accent), tanpa loop animasi, tanpa eyebrow/dot hiasan,
+       tanpa nested box, dan fokus keyboard yang jelas */
+    #main-menu {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 48px 60px 36px;
+      box-sizing: border-box;
+      /* Gradien kiri gelap hanya untuk menjaga keterbacaan teks di atas scene 3D hidup (R-01, R-25) */
+      background: linear-gradient(
+        90deg,
+        rgba(8, 9, 12, 0.92) 0%,
+        rgba(10, 11, 14, 0.78) 40%,
+        rgba(8, 9, 12, 0.25) 72%,
+        rgba(5, 6, 8, 0.72) 100%
+      );
+      color: #ebe7df;
+      overflow-x: hidden;
+      overflow-y: auto;
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #main-menu.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .menu-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-height: 28px;
+    }
+    .menu-status {
+      font-size: 12px;
+      letter-spacing: 0.4px;
+      color: #b5b2aa;
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(235, 231, 223, 0.22);
+    }
+    .menu-status.ready {
+      color: #ebe7df;
+      border-bottom-color: rgba(235, 231, 223, 0.45);
+    }
+    .menu-status.error {
+      color: #f2a2a2;
+      border-bottom-color: #991b1b;
+    }
+    .menu-center {
+      max-width: 520px;
+      margin: auto 0;
+      padding: 24px 0;
+    }
+    /* Georgia serif dipilih agar judul terasa seperti arsip/poster horor klasik, bukan sans default (R-06) */
+    .menu-title {
+      margin: 0;
+      font-family: 'Georgia', 'Times New Roman', serif;
+      font-size: clamp(46px, 7vw, 84px);
+      font-weight: 700;
+      line-height: 0.96;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #ebe7df;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.9);
+    }
+    .menu-title .line-2 {
+      display: block;
+      color: #c9c3b8;
+      letter-spacing: 6px;
+      margin-top: 4px;
+    }
+    .menu-rule {
+      width: 64px;
+      height: 2px;
+      margin: 22px 0 18px;
+      background: #991b1b;
+    }
+    .menu-tagline {
+      margin: 0 0 34px;
+      font-size: 15px;
+      line-height: 1.6;
+      color: #d4d0c8;
+      max-width: 390px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92);
+    }
+    .menu-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 248px;
+    }
+    .menu-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 46px;
+      padding: 12px 18px;
+      border-radius: 2px;
+      border: 1px solid rgba(235, 231, 223, 0.24);
+      background: rgba(12, 13, 17, 0.84);
+      color: #ebe7df;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+    }
+    .menu-btn:hover {
+      background: rgba(28, 30, 36, 0.95);
+      border-color: rgba(235, 231, 223, 0.58);
+      transform: translateX(3px);
+    }
+    .menu-btn:active {
+      transform: translateX(1px);
+    }
+    .menu-btn:focus-visible,
+    #btn-open-menu:focus-visible {
+      outline: 2px solid #ebe7df;
+      outline-offset: 3px;
+    }
+    /* Satu aksen warna utama (oxblood crimson) khusus untuk aksi mulai bermain */
+    .menu-btn.primary {
+      background: #8b1e1e;
+      border-color: #a82828;
+      color: #f8f5ef;
+    }
+    .menu-btn.primary:hover {
+      background: #a32323;
+      border-color: #c93b3b;
+    }
+    .menu-btn .btn-cue {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+    .menu-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(235, 231, 223, 0.14);
+      font-size: 12px;
+      color: #b5b2aa;
+    }
+    .menu-footer-label {
+      color: #ebe7df;
+      font-weight: 600;
+      margin-right: 6px;
+    }
+    .menu-footer-hint {
+      color: #9e9b93;
+    }
+
+    /* Tombol buka menu saat bermain (min 44px tap target, R-03) */
+    #btn-open-menu {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 40;
+      pointer-events: auto;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 2px;
+      border: 1px solid rgba(235, 231, 223, 0.28);
+      background: rgba(11, 13, 17, 0.84);
+      color: #ebe7df;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    #btn-open-menu:hover {
+      background: rgba(28, 30, 36, 0.96);
+      border-color: rgba(235, 231, 223, 0.6);
+    }
+
+    /* Backdrop modal memakai blur satu-satunya di layar (R-10) */
+    #menu-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(5, 6, 8, 0.78);
+      backdrop-filter: blur(5px);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.2s ease, visibility 0.2s ease;
+    }
+    #menu-modal-backdrop.open {
+      opacity: 1;
+      visibility: visible;
+    }
+    .menu-modal {
+      display: none;
+      width: 100%;
+      max-width: 480px;
+      padding: 28px 30px;
+      border-radius: 2px;
+      border: 1px solid rgba(235, 231, 223, 0.22);
+      background: #101216;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
+      color: #ebe7df;
+      box-sizing: border-box;
+    }
+    .menu-modal.open {
+      display: block;
+    }
+    .modal-title {
+      margin: 0 0 20px;
+      font-family: 'Georgia', 'Times New Roman', serif;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: #ebe7df;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #991b1b;
+    }
+    /* Daftar kreator rata menggunakan garis pembatas tipis tanpa nested card (R-12, R-14) */
+    .creators-list {
+      list-style: none;
+      margin: 0 0 18px;
+      padding: 0;
+    }
+    .creator-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 13px 4px;
+      border-bottom: 1px solid rgba(235, 231, 223, 0.12);
+    }
+    .creator-row:last-child {
+      border-bottom: none;
+    }
+    .creator-initial {
+      width: 32px;
+      font-family: 'Georgia', 'Times New Roman', serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: #c93b3b;
+      text-align: center;
+    }
+    .creator-name {
+      font-size: 17px;
+      font-weight: 600;
+      color: #ebe7df;
+    }
+    .modal-note {
+      font-size: 12px;
+      color: #b5b2aa;
+      margin: 0 0 22px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(235, 231, 223, 0.12);
+    }
+    .controls-list {
+      list-style: none;
+      margin: 0 0 22px;
+      padding: 0;
+    }
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 2px;
+      border-bottom: 1px solid rgba(235, 231, 223, 0.1);
+      font-size: 14px;
+      color: #d4d0c8;
+    }
+    .control-row:last-child {
+      border-bottom: none;
+    }
+    .control-key {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 2px;
+      border: 1px solid rgba(235, 231, 223, 0.28);
+      color: #ebe7df;
+      white-space: nowrap;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+    }
+    .modal-close-btn {
+      justify-content: center;
+      min-width: 120px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #main-menu,
+      #menu-modal-backdrop,
+      .menu-btn,
+      #btn-open-menu {
+        transition: none;
+      }
+      .menu-btn:hover,
+      .menu-btn:active {
+        transform: none;
+      }
+    }
+    @media (max-width: 640px) {
+      #main-menu { padding: 28px 24px 24px; }
+      .menu-buttons { width: 100%; max-width: 300px; }
+      .menu-modal { padding: 22px 20px; }
+      .control-row { font-size: 13px; gap: 10px; }
+    }
   </style>
   <!-- //ai Modify - Tambahkan importmap three/addons/ agar bisa load model 3D .glb pakai GLTFLoader -->
   <script type="importmap">
@@ -141,6 +465,101 @@
   </script>
 </head>
 <body>
+  <!-- //ai Modify - Markup Main Menu bertema horor (versi anti-slop) dengan landmark semantik, daftar kreator, dan modal Kontrol -->
+  <div id="main-menu" role="region" aria-label="Menu Utama" aria-hidden="false">
+    <header class="menu-topbar">
+      <div id="menu-status" class="menu-status loading" role="status" aria-live="polite">
+        <span id="menu-status-text">Memuat dunia 3D...</span>
+      </div>
+    </header>
+
+    <main class="menu-center">
+      <h1 class="menu-title">
+        <span id="menu-title-1">3D LETNAL</span>
+        <span id="menu-title-2" class="line-2">COMPANY</span>
+      </h1>
+      <div class="menu-rule" aria-hidden="true"></div>
+      <p id="menu-tagline" class="menu-tagline">Cabut palangnya. Temukan kuncinya. Jangan menoleh.</p>
+
+      <nav class="menu-buttons" aria-label="Aksi Menu Utama">
+        <button id="btn-start" class="menu-btn primary" type="button">
+          <span id="btn-start-label">MULAI BERMAIN</span>
+          <span class="btn-cue" aria-hidden="true">&#9654;</span>
+        </button>
+        <button id="btn-restart" class="menu-btn" type="button" style="display: none;">
+          <span>MULAI ULANG</span>
+          <span class="btn-cue" aria-hidden="true">&#8635;</span>
+        </button>
+        <button id="btn-controls" class="menu-btn" type="button">
+          <span>KONTROL</span>
+        </button>
+        <button id="btn-creators" class="menu-btn" type="button">
+          <span>KREATOR</span>
+        </button>
+      </nav>
+    </main>
+
+    <footer class="menu-footer">
+      <div>
+        <span class="menu-footer-label">Kreator:</span>
+        <span id="menu-footer-creators">Jayden, Dominic, Jonathan, Ricko</span>
+      </div>
+      <div class="menu-footer-hint">ESC atau M untuk menu jeda</div>
+    </footer>
+  </div>
+
+  <!-- Tombol kecil untuk kembali ke menu saat bermain -->
+  <button id="btn-open-menu" type="button" aria-label="Buka menu jeda">MENU [ESC]</button>
+
+  <!-- Modal Kontrol & Kreator -->
+  <div id="menu-modal-backdrop">
+    <div id="modal-controls" class="menu-modal" role="dialog" aria-modal="true" aria-labelledby="modal-controls-title">
+      <h2 id="modal-controls-title" class="modal-title">Kontrol Permainan</h2>
+      <ul class="controls-list">
+        <li class="control-row">
+          <span>Bergerak</span>
+          <span class="control-key">WASD / Panah</span>
+        </li>
+        <li class="control-row">
+          <span>Melihat Sekitar</span>
+          <span class="control-key">Mouse / Drag</span>
+        </li>
+        <li class="control-row">
+          <span>Ambil Item / Cabut Paku / Buka Pintu</span>
+          <span class="control-key">E / Klik Kiri</span>
+        </li>
+        <li class="control-row">
+          <span>Kilatan Senter (Flash)</span>
+          <span class="control-key">F</span>
+        </li>
+        <li class="control-row">
+          <span>Pilih Slot Hotbar</span>
+          <span class="control-key">1 / 2 / 3</span>
+        </li>
+        <li class="control-row">
+          <span>Jatuhkan Item</span>
+          <span class="control-key">R</span>
+        </li>
+        <li class="control-row">
+          <span>Jeda / Menu Utama</span>
+          <span class="control-key">ESC / M</span>
+        </li>
+      </ul>
+      <div class="modal-actions">
+        <button class="menu-btn modal-close-btn" type="button">KEMBALI</button>
+      </div>
+    </div>
+
+    <div id="modal-creators" class="menu-modal" role="dialog" aria-modal="true" aria-labelledby="modal-creators-title">
+      <h2 id="modal-creators-title" class="modal-title">Kreator Game</h2>
+      <ul id="creators-list" class="creators-list"></ul>
+      <p id="creators-project-label" class="modal-note">Proyek Grafika Komputer: UAS</p>
+      <div class="modal-actions">
+        <button class="menu-btn modal-close-btn" type="button">KEMBALI</button>
+      </div>
+    </div>
+  </div>
+
   <!-- //ai Modify - Tampilkan crosshair, prompt ambil/cabut paku, dan status crowbar, pintu papan, kunci, serta baterai di HUD -->
   <div id="crosshair"></div>
   <div id="interact-prompt"></div>
@@ -168,17 +587,5 @@
     <div class="hotbar-slot"></div>
   </div>
   <script type="module" src="./src/main.js"></script>
-  <!-- AI MOD - make the guide box on the lower left dissappear after 7 seconds -->
-  <script>
-    setTimeout(() => {
-      const hud = document.getElementById('hud');
-      if (hud) {
-        hud.style.opacity = '0';
-        setTimeout(() => {
-          hud.style.display = 'none';
-        }, 600);
-      }
-    }, 7000);
-  </script>
 </body>
 </html>

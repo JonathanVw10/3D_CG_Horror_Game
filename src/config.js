@@ -17,6 +17,20 @@ export const SCENE_CONFIG = {
   backgroundColor: 0x181c22,
 };
 
+//ai Modify - Tambahkan informasi judul dan daftar kreator game untuk ditampilkan di Main Menu (sesuai aturan anti-slop tanpa kode fiktif atau em dash)
+export const GAME_INFO = {
+  titleLine1: '3D LETNAL',
+  titleLine2: 'COMPANY',
+  tagline: 'Cabut palangnya. Temukan kuncinya. Jangan menoleh.',
+  projectLabel: 'Proyek Grafika Komputer: UAS',
+  creators: [
+    { name: 'Jayden', initial: 'J' },
+    { name: 'Dominic', initial: 'D' },
+    { name: 'Jonathan', initial: 'J' },
+    { name: 'Ricko', initial: 'R' },
+  ],
+};
+
 //ai Modify - Tambahkan konfigurasi kecepatan jalan pemain dan jarak jangkauan interaksi
 export const PLAYER_CONFIG = {
   moveSpeed: 4.5,
