@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3D Letnal Company: FPP</title>
+  <title>Monochrome — FPP</title>
   <style>
     body { margin: 0; overflow: hidden; background: #111; font-family: system-ui, -apple-system, sans-serif; }
     /* AI MOD - Buatkan tampilan crosshair, prompt interaksi [E], dan panel HUD inventori di pojok kiri bawah */
@@ -168,11 +168,18 @@
       min-height: 28px;
     }
     .menu-status {
-      font-size: 12px;
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 60;
+      font-size: 13px;
       letter-spacing: 0.4px;
       color: #b5b2aa;
-      padding: 4px 0;
-      border-bottom: 1px solid rgba(235, 231, 223, 0.22);
+      padding: 6px 12px;
+      border-radius: 4px;
+      background: rgba(10, 12, 16, 0.78);
+      border: 1px solid rgba(235, 231, 223, 0.22);
+      pointer-events: none;
     }
     .menu-status.ready {
       color: #ebe7df;
@@ -465,18 +472,19 @@
   </script>
 </head>
 <body>
-  <!-- //ai Modify - Markup Main Menu bertema horor (versi anti-slop) dengan landmark semantik, daftar kreator, dan modal Kontrol -->
+  <!-- AI MOD - Tampilkan status Loading... secara global di pojok kanan atas -->
+  <div id="menu-status" class="menu-status loading" role="status" aria-live="polite">
+    <span id="menu-status-text">Loading...</span>
+  </div>
+
+  <!-- //ai Modify - Markup Main Menu bertema horor (versi anti-slop) -->
   <div id="main-menu" role="region" aria-label="Menu Utama" aria-hidden="false">
-    <header class="menu-topbar">
-      <div id="menu-status" class="menu-status loading" role="status" aria-live="polite">
-        <span id="menu-status-text">Memuat dunia 3D...</span>
-      </div>
-    </header>
+    <header class="menu-topbar"></header>
 
     <main class="menu-center">
       <h1 class="menu-title">
-        <span id="menu-title-1">3D LETNAL</span>
-        <span id="menu-title-2" class="line-2">COMPANY</span>
+        <span id="menu-title-1">MONOCHROME</span>
+        <span id="menu-title-2" class="line-2"></span>
       </h1>
       <div class="menu-rule" aria-hidden="true"></div>
       <p id="menu-tagline" class="menu-tagline">Cabut palangnya. Temukan kuncinya. Jangan menoleh.</p>
@@ -489,12 +497,6 @@
         <button id="btn-restart" class="menu-btn" type="button" style="display: none;">
           <span>MULAI ULANG</span>
           <span class="btn-cue" aria-hidden="true">&#8635;</span>
-        </button>
-        <button id="btn-controls" class="menu-btn" type="button">
-          <span>KONTROL</span>
-        </button>
-        <button id="btn-creators" class="menu-btn" type="button">
-          <span>KREATOR</span>
         </button>
       </nav>
     </main>

@@ -301,11 +301,7 @@ async function startApp() {
     updateHud();
   }
 
-<<<<<<< HEAD
-  // AI MOD - Jalankan interaksi ambil item (E), quick-flash (F), pilih slot hotbar (1-3), dan jatuhkan item (R)
-=======
   //ai Modify - Jalankan interaksi ambil item (E), quick-flash (F), pilih slot hotbar (1-3), dan jatuhkan item (R) hanya saat bermain
->>>>>>> origin/ui/main-menu
   window.addEventListener('keydown', (event) => {
     if (!menu.isPlaying()) return;
     if (event.code === 'KeyE') {
@@ -344,9 +340,9 @@ async function startApp() {
   //ai Modify - Muat semua model 3D item dan barikade sekaligus sambil tampilkan progres loading di HUD & Main Menu
   const itemsPromise = loadGameItems(scene, (loaded, total) => {
     if (hudLoadingEl) {
-      hudLoadingEl.textContent = `Memuat model 3D... (${loaded}/${total})`;
+      hudLoadingEl.textContent = `Loading... (${loaded}/${total})`;
     }
-    menu.setLoadingStatus(`Memuat dunia 3D... (${loaded}/${total})`, 'loading');
+    menu.setLoadingStatus('Loading...', 'loading');
   });
 
   const barricadePromise = loadBarricade(scene);
@@ -365,7 +361,7 @@ async function startApp() {
         `Level generated (seed=${level.layout.seed}): ${level.layout.cells.length} tiles, ${level.layout.rooms.length} medium room(s), ${level.layout.lamps.length} ceiling lamps`
       );
       updateHud();
-      menu.setLoadingStatus('Dunia 3D siap', 'ready');
+      menu.setLoadingStatus('', 'ready');
 
       if (hudLoadingEl) {
         hudLoadingEl.textContent = 'Semua model 3D siap';

@@ -232,6 +232,7 @@ export function setupMainMenu({ onStart, onResume, onRestart }) {
       if (menuStatusEl) {
         menuStatusEl.classList.remove('loading', 'ready', 'error');
         menuStatusEl.classList.add(state);
+        menuStatusEl.style.display = state === 'ready' ? 'none' : 'block';
       }
     },
     openMenu,

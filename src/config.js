@@ -18,10 +18,10 @@ export const SCENE_CONFIG = {
   backgroundColor: 0x181c22,
 };
 
-//ai Modify - Tambahkan informasi judul dan daftar kreator game untuk ditampilkan di Main Menu (sesuai aturan anti-slop tanpa kode fiktif atau em dash)
+// AI MOD - Ubah judul game menjadi Monochrome
 export const GAME_INFO = {
-  titleLine1: '3D LETNAL',
-  titleLine2: 'COMPANY',
+  titleLine1: 'MONOCHROME',
+  titleLine2: '',
   tagline: 'Cabut palangnya. Temukan kuncinya. Jangan menoleh.',
   projectLabel: 'Proyek Grafika Komputer: UAS',
   creators: [
