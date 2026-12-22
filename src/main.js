@@ -133,6 +133,23 @@ async function startApp() {
   // AI MOD - Status target gembok atau pintu coklat yang sedang dibidik
   let currentDoorTarget = null;
 
+  // AI GEN - Buat ikon SVG 2D untuk setiap item di hotbar
+  function getHotbarIconSvg(itemId) {
+    if (itemId === 'crowbar') {
+      return '<svg class="hotbar-icon" viewBox="0 0 32 32" fill="none"><path d="M8 25L20 9C21.5 7 24.5 7.5 25.5 10" stroke="#ef4444" stroke-width="3.2" stroke-linecap="round"/><path d="M6 26L9.5 23" stroke="#cbd5e1" stroke-width="3.2" stroke-linecap="round"/></svg>';
+    }
+    if (itemId === 'flashlight') {
+      return '<svg class="hotbar-icon" viewBox="0 0 32 32" fill="none"><rect x="7" y="13" width="12" height="6" rx="1.5" fill="#475569"/><path d="M19 11L25 9V23L19 21V11Z" fill="#94a3b8"/><rect x="24" y="10" width="2.5" height="12" rx="1" fill="#fde047"/></svg>';
+    }
+    const keyColor =
+      itemId === 'old_gold_key'
+        ? '#ffd166'
+        : itemId === 'old_key'
+          ? '#cbd5e1'
+          : '#93c5fd';
+    return `<svg class="hotbar-icon" viewBox="0 0 32 32" fill="none"><circle cx="11" cy="16" r="4.5" stroke="${keyColor}" stroke-width="2.5"/><path d="M15.5 16H26M22 16V20M25 16V19" stroke="${keyColor}" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+  }
+
   // AI MOD - Perbarui tulisan status crowbar, sisa paku di papan, kunci, dan baterai di HUD
   function updateHud() {
     hudCrowbarEl.textContent = hasCrowbar
@@ -187,14 +204,14 @@ async function startApp() {
         flashSegments[i].classList.toggle('empty', i >= uses);
       }
     }
-    // AI MOD - Perbarui tampilan 3 slot hotbar dan sorot slot yang dipilih
+    // AI MOD - Perbarui tampilan 3 slot hotbar hanya dengan ikon 2D dan sorot slot yang dipilih
     for (let i = 0; i < hotbarSlots.length; i += 1) {
       const item = inventory.hotbar[i];
       if (item) {
-        hotbarSlots[i].textContent = item.config.label;
+        hotbarSlots[i].innerHTML = getHotbarIconSvg(item.config.id);
         hotbarSlots[i].classList.add('filled');
       } else {
-        hotbarSlots[i].textContent = '';
+        hotbarSlots[i].innerHTML = '';
         hotbarSlots[i].classList.remove('filled');
       }
       hotbarSlots[i].classList.toggle('selected', i === selectedHotbarIndex);
