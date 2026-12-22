@@ -4,11 +4,10 @@ import * as THREE from 'three/webgpu';
 import { MOUSE_CONFIG, PLAYER_CONFIG } from '../config.js';
 
 // USER
-export function setupFppMouseLook(camera, canvas) {
-  // USER
-  let yaw = 0;
-  // USER
-  let pitch = 0;
+//ai Modify - Tambahkan parameter canControl agar kamera tidak bergerak saat Main Menu terbuka
+export function setupFppMouseLook(camera, canvas, canControl = () => true) {
+  let yaw = 0;    // Gerakan Horizontal (Kiri-Kanan)
+  let pitch = 0;  // Gerakan Vertikal (Atas-Bawah)
 
   // AI MOD - Tambahkan mode drag mouse agar kamera tetap bisa diputar kalau pointer lock diblokir
   let isDragging = false;
@@ -16,6 +15,7 @@ export function setupFppMouseLook(camera, canvas) {
   // USER
   // AI MOD - Cegah error saat klik layar di iframe/webview yang menolak pointer lock
   function onCanvasClick() {
+    if (!canControl()) return;
     try {
       const lockPromise = canvas.requestPointerLock();
       if (lockPromise && typeof lockPromise.catch === 'function') {
@@ -26,6 +26,7 @@ export function setupFppMouseLook(camera, canvas) {
 
   // AI MOD - Aktifkan putar kamera saat tombol mouse ditekan
   function onMouseDown() {
+    if (!canControl()) return;
     isDragging = true;
   }
 
@@ -36,6 +37,7 @@ export function setupFppMouseLook(camera, canvas) {
 
   // AI GEN - Buat agar saat mouse tidak ke lock terus-menerus
   function onMouseMove(event) {
+    if (!canControl()) return;
     // AI MOD - Izinkan putar kamera baik lewat pointer lock maupun drag mouse
     if (document.pointerLockElement !== canvas && !isDragging) {
       return;
@@ -54,10 +56,19 @@ export function setupFppMouseLook(camera, canvas) {
   canvas.addEventListener('mousedown', onMouseDown);
   window.addEventListener('mouseup', onMouseUp);
   window.addEventListener('mousemove', onMouseMove);
+
+  return {
+    resetLook() {
+      yaw = 0;
+      pitch = 0;
+      camera.rotation.y = 0;
+      camera.rotation.x = 0;
+    },
+  };
 }
 
-// AI MOD - Tambahkan kontrol jalan FPP pakai WASD/panah yang tertahan saat menabrak tembok atau papan
-export function setupFppMovement(camera, getColliders, getBounds) {
+// AI MOD - Tambahkan kontrol jalan FPP pakai WASD/panah yang tertahan saat menabrak tembok atau papan serta mendukung batas level dan status menu
+export function setupFppMovement(camera, getColliders, getBounds, canControl = () => true) {
   const keys = new Set();
   const forward = new THREE.Vector3();
   const right = new THREE.Vector3();
@@ -97,6 +108,7 @@ export function setupFppMovement(camera, getColliders, getBounds) {
 
   // AI MOD - Gerakkan kamera tiap frame dan geser halus di sepanjang tembok kalau menabrak
   return function updateMovement(deltaSeconds) {
+    if (!canControl()) return;
     const forwardInput =
       (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) -
       (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
