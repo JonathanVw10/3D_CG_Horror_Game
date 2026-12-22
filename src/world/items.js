@@ -25,6 +25,10 @@ export async function loadGameItems(scene, onProgress) {
   const hitboxes = [];
   const raycaster = new THREE.Raycaster();
   const screenCenter = new THREE.Vector2(0, 0);
+  // AI MOD - Siapkan vektor scratch agar findTargetItem tidak mengalokasikan Vector3 baru tiap frame
+  const camForward = new THREE.Vector3();
+  const toItem = new THREE.Vector3();
+  const flatDir = new THREE.Vector3();
 
   // AI FIX - Batasi jarak cahaya area item agar detail logam kunci dan baterai terlihat tanpa menembus tembok utara ke labirin
   const itemSpotLight = new THREE.PointLight(0xfff1d6, 3.2, 4.5, 1.6);
@@ -92,8 +96,22 @@ export async function loadGameItems(scene, onProgress) {
       }
     },
 
-    // AI MOD - Deteksi item yang dibidik crosshair atau saat pemain berdiri dekat di depannya
+    // AI MOD - Deteksi item yang dibidik crosshair atau saat pemain berdiri dekat di depannya tanpa raycast bila tidak ada item di dekat pemain
     findTargetItem(camera) {
+      const maxCheckDist = PLAYER_CONFIG.interactDistance + 0.6;
+      let hasNearbyItem = false;
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i];
+        if (item.collected) continue;
+        const dx = item.container.position.x - camera.position.x;
+        const dz = item.container.position.z - camera.position.z;
+        if (dx * dx + dz * dz <= maxCheckDist * maxCheckDist) {
+          hasNearbyItem = true;
+          break;
+        }
+      }
+      if (!hasNearbyItem) return null;
+
       raycaster.setFromCamera(screenCenter, camera);
       raycaster.far = PLAYER_CONFIG.interactDistance;
 
@@ -106,7 +124,6 @@ export async function loadGameItems(scene, onProgress) {
       }
 
       // AI MOD - Fallback jarak dekat saat pemain berdiri tepat di depan item dan menghadap ke arahnya
-      const camForward = new THREE.Vector3();
       camera.getWorldDirection(camForward);
       camForward.y = 0;
       if (camForward.lengthSq() > 0) camForward.normalize();
@@ -116,14 +133,11 @@ export async function loadGameItems(scene, onProgress) {
 
       for (const item of items) {
         if (item.collected) continue;
-        const toItem = new THREE.Vector3().subVectors(
-          item.container.position,
-          camera.position
-        );
+        toItem.subVectors(item.container.position, camera.position);
         const horizontalDist = Math.hypot(toItem.x, toItem.z);
         if (horizontalDist > closestDist || horizontalDist < 0.01) continue;
 
-        const flatDir = new THREE.Vector3(toItem.x, 0, toItem.z).normalize();
+        flatDir.set(toItem.x, 0, toItem.z).normalize();
         if (camForward.dot(flatDir) >= 0.72) {
           closestDist = horizontalDist;
           closestItem = item;

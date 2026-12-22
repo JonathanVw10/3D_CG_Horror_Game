@@ -465,18 +465,30 @@ async function startApp() {
 
     if (barricadeSystem) {
       barricadeSystem.update(deltaSeconds);
-      currentNailTarget =
-        playing && !currentItemTarget ? barricadeSystem.findTarget(camera) : null;
+      // AI MOD - Lewati raycast barikade bila papan sudah terbuka atau pemain berada lebih dari 5m dari pintu barikade
+      const nearBarricade =
+        playing &&
+        !currentItemTarget &&
+        !barricadeSystem.isOpen() &&
+        Math.hypot(camera.position.x, camera.position.z + 5.0) <= 5.0;
+      currentNailTarget = nearBarricade
+        ? barricadeSystem.findTarget(camera)
+        : null;
       barricadeSystem.setHighlightedNail(hasCrowbar ? currentNailTarget : null);
     }
 
     // AI MOD - Perbarui animasi buka gembok, pintu coklat, dan sorot gembok target tiap frame
     if (doorSystem) {
       doorSystem.update(deltaSeconds);
-      currentDoorTarget =
-        playing && !currentItemTarget && !currentNailTarget
-          ? doorSystem.findTarget(camera, inventory.keyIds)
-          : null;
+      // AI MOD - Lewati raycast pintu keluar bila pemain berada lebih dari 5m dari posisi pintu (6, 1)
+      const nearDoor =
+        playing &&
+        !currentItemTarget &&
+        !currentNailTarget &&
+        Math.hypot(camera.position.x - 6.0, camera.position.z - 1.0) <= 5.0;
+      currentDoorTarget = nearDoor
+        ? doorSystem.findTarget(camera, inventory.keyIds)
+        : null;
       const targetPadlock =
         currentDoorTarget &&
         currentDoorTarget.kind === 'padlock' &&

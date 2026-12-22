@@ -15,10 +15,7 @@ export async function loadBarricade(scene) {
   const plankOriginZ = frontWallZ + 0.062 * plankScale;
   const plankOriginY = 0.08;
 
-  // AI FIX - Batasi jarak cahaya barikade agar kepala paku terlihat jelas tanpa menembus papan pintu ke lorong labirin
-  const doorLight = new THREE.PointLight(0xffe8c2, 2.8, 2.5, 1.6);
-  doorLight.position.set(0, 2.1, frontWallZ + 0.85);
-  scene.add(doorLight);
+  // AI MOD - Hapus PointLight ekstra di barikade karena area spawn sudah diterangi lightmap baked dan lampu area item
 
   const [plankGltf, nailGltf] = await Promise.all([
     loader.loadAsync(BARRICADE_CONFIG.plankPath),
@@ -106,6 +103,9 @@ export async function loadBarricade(scene) {
   const raycaster = new THREE.Raycaster();
   const screenCenter = new THREE.Vector2(0, 0);
   const highlightVec = new THREE.Vector3();
+  // AI MOD - Siapkan vektor scratch agar findTarget barikade bebas alokasi Vector3 tiap frame
+  const camForward = new THREE.Vector3();
+  const toDoor = new THREE.Vector3();
 
   // AI MOD - Ambil paku berikutnya yang masih menempel di papan
   function getNextNailed() {
@@ -163,16 +163,11 @@ export async function loadBarricade(scene) {
       }
 
       // AI MOD - Fallback jarak dekat saat pemain berdiri menghadap papan pintu
-      const camForward = new THREE.Vector3();
       camera.getWorldDirection(camForward);
       camForward.y = 0;
       if (camForward.lengthSq() > 0) camForward.normalize();
 
-      const toDoor = new THREE.Vector3(
-        0 - camera.position.x,
-        0,
-        plankOriginZ - camera.position.z
-      );
+      toDoor.set(0 - camera.position.x, 0, plankOriginZ - camera.position.z);
       const dist = toDoor.length();
       if (dist <= 2.35 && dist > 0.01) {
         toDoor.normalize();

@@ -74,6 +74,9 @@ export function loadHorrorDoor(scene, externalRig) {
   const raycaster = new THREE.Raycaster();
   const screenCenter = new THREE.Vector2(0, 0);
   const highlightVec = new THREE.Vector3();
+  // AI MOD - Siapkan vektor scratch agar findTarget pintu keluar bebas alokasi Vector3 tiap frame
+  const camForward = new THREE.Vector3();
+  const toDoor = new THREE.Vector3();
 
   // AI MOD - Hitung jumlah gembok yang masih terkunci di pintu
   function getLockedCount() {
@@ -135,16 +138,11 @@ export function loadHorrorDoor(scene, externalRig) {
         return { kind: 'door' };
       }
 
-      const camForward = new THREE.Vector3();
       camera.getWorldDirection(camForward);
       camForward.y = 0;
       if (camForward.lengthSq() > 0) camForward.normalize();
 
-      const toDoor = new THREE.Vector3(
-        wallX - camera.position.x,
-        0,
-        doorCenterZ - camera.position.z
-      );
+      toDoor.set(wallX - camera.position.x, 0, doorCenterZ - camera.position.z);
       const dist = toDoor.length();
       if (dist <= 2.35 && dist > 0.01) {
         toDoor.normalize();
