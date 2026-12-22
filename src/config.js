@@ -1,8 +1,8 @@
-// USER
+// AI MOD - Batasi jarak render camera.far agar selaras dengan batas kabut (hanya merender area dalam radius bubble pemain)
 export const CAMERA_CONFIG = {
   fov: 75,
   near: 0.1,
-  far: 120,
+  far: 24,
   eyeHeight: 1.6,
 };
 
@@ -13,9 +13,12 @@ export const MOUSE_CONFIG = {
   maxPitch: Math.PI / 2 - 0.05,
 };
 
-// USER
+// AI MOD - Sesuaikan warna background gelap dan tambahkan konfigurasi kabut (fog) jarak dekat untuk membatasi jarak pandang pemain
 export const SCENE_CONFIG = {
-  backgroundColor: 0x181c22,
+  backgroundColor: 0x090b0f,
+  fogColor: 0x090b0f,
+  fogNear: 7,
+  fogFar: 22,
 };
 
 // AI MOD - Ubah judul game menjadi Monochrome

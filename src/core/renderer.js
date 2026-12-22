@@ -6,6 +6,12 @@ import { CAMERA_CONFIG, SCENE_CONFIG } from '../config.js';
 export function createScene() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SCENE_CONFIG.backgroundColor);
+  // AI MOD - Tambahkan kabut (THREE.Fog) di sekitar pemain agar objek di luar bubble menyatu dengan gelap sebelum batas camera.far
+  scene.fog = new THREE.Fog(
+    SCENE_CONFIG.fogColor,
+    SCENE_CONFIG.fogNear,
+    SCENE_CONFIG.fogFar
+  );
   return scene;
 }
 
