@@ -11,6 +11,8 @@ export function setupFppMouseLook(camera, canvas, canControl = () => true) {
 
   // AI MOD - Tambahkan mode drag mouse agar kamera tetap bisa diputar kalau pointer lock diblokir
   let isDragging = false;
+  // AI FIX - Abaikan event mousemove pertama tepat setelah pointer lock berubah untuk mencegah lonjakan delta kursor di browser
+  let skipNextMove = false;
 
   // USER
   // AI MOD - Cegah error saat klik layar di iframe/webview yang menolak pointer lock
@@ -42,16 +44,27 @@ export function setupFppMouseLook(camera, canvas, canControl = () => true) {
     if (document.pointerLockElement !== canvas && !isDragging) {
       return;
     }
+    if (skipNextMove) {
+      skipNextMove = false;
+      return;
+    }
 
-    // USER
-    yaw -= event.movementX * MOUSE_CONFIG.sensitivity;
-    pitch -= event.movementY * MOUSE_CONFIG.sensitivity;
+    // AI FIX - Batasi delta movementX/Y maksimal +-120px agar bug lonjakan pointer lock tidak memutar kamera secara instan
+    const dx = Math.max(-120, Math.min(120, event.movementX || 0));
+    const dy = Math.max(-120, Math.min(120, event.movementY || 0));
+    yaw -= dx * MOUSE_CONFIG.sensitivity;
+    pitch -= dy * MOUSE_CONFIG.sensitivity;
     pitch = Math.max(-MOUSE_CONFIG.maxPitch, Math.min(MOUSE_CONFIG.maxPitch, pitch));
     camera.rotation.y = yaw;
     camera.rotation.x = pitch;
   }
+  // AI FIX - Tandai transisi pointer lock agar frame pertama pasca lock tidak melompat
+  function onPointerLockChange() {
+    skipNextMove = true;
+  }
   // USER
   canvas.addEventListener('click', onCanvasClick);
+  document.addEventListener('pointerlockchange', onPointerLockChange);
   // AI MOD - Hubungkan event mouse down/up untuk fallback drag kamera
   canvas.addEventListener('mousedown', onMouseDown);
   window.addEventListener('mouseup', onMouseUp);
@@ -76,11 +89,13 @@ export function setupFppMovement(camera, getColliders, getBounds, canControl = (
   const upAxis = new THREE.Vector3(0, 1, 0);
   const playerRadius = 0.35;
 
-  // AI MOD - Cek tabrakan pemain dengan kotak collider tembok dan pintu papan
+  // AI MOD - Cek tabrakan pemain dengan kotak collider tembok dan pintu papan menggunakan lookup spasial O(1) bila tersedia
   function collidesAt(x, z) {
     if (!getColliders) return false;
-    const colliders = getColliders();
-    for (const box of colliders) {
+    const result = getColliders(x, z, playerRadius);
+    if (typeof result === 'boolean') return result;
+    for (let i = 0; i < result.length; i += 1) {
+      const box = result[i];
       if (
         x + playerRadius > box.minX &&
         x - playerRadius < box.maxX &&
@@ -131,7 +146,7 @@ export function setupFppMovement(camera, getColliders, getBounds, canControl = (
 
     if (moveDir.lengthSq() > 0) {
       moveDir.normalize();
-      const step = PLAYER_CONFIG.moveSpeed * deltaSeconds;
+      const totalStep = PLAYER_CONFIG.moveSpeed * deltaSeconds;
       // AI MOD - Gunakan batas area dinamis dari layout labirin yang di-generate agar pemain bisa menjelajah seluruh peta
       const bounds = getBounds ? getBounds() : null;
       const minX = bounds ? bounds.minX + playerRadius : -9.5;
@@ -139,22 +154,28 @@ export function setupFppMovement(camera, getColliders, getBounds, canControl = (
       const minZ = bounds ? bounds.minZ + playerRadius : -9.5;
       const maxZ = bounds ? bounds.maxZ - playerRadius : 9.5;
 
-      const nextX = THREE.MathUtils.clamp(
-        camera.position.x + moveDir.x * step,
-        minX,
-        maxX
-      );
-      const nextZ = THREE.MathUtils.clamp(
-        camera.position.z + moveDir.z * step,
-        minZ,
-        maxZ
-      );
+      // AI FIX - Bagi langkah gerak menjadi sub-step <= 0.12m agar pemain tidak menembus sudut tembok saat terjadi lag
+      const subSteps = Math.max(1, Math.ceil(totalStep / 0.12));
+      const step = totalStep / subSteps;
 
-      if (!collidesAt(nextX, camera.position.z)) {
-        camera.position.x = nextX;
-      }
-      if (!collidesAt(camera.position.x, nextZ)) {
-        camera.position.z = nextZ;
+      for (let s = 0; s < subSteps; s += 1) {
+        const nextX = THREE.MathUtils.clamp(
+          camera.position.x + moveDir.x * step,
+          minX,
+          maxX
+        );
+        const nextZ = THREE.MathUtils.clamp(
+          camera.position.z + moveDir.z * step,
+          minZ,
+          maxZ
+        );
+
+        if (!collidesAt(nextX, camera.position.z)) {
+          camera.position.x = nextX;
+        }
+        if (!collidesAt(camera.position.x, nextZ)) {
+          camera.position.z = nextZ;
+        }
       }
     }
   };

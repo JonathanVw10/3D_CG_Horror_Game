@@ -184,6 +184,55 @@ function makeBakedMaterial(sourceMat, lightMapTex) {
   return mat;
 }
 
+// AI GEN - Buat indeks spasial 4x4m untuk daftar collider tembok agar pengecekan tabrakan pemain berjalan konstan O(1) tiap frame
+function buildSpatialColliderGrid(colliders, bucketSize = 4) {
+  const buckets = new Map();
+  for (let i = 0; i < colliders.length; i += 1) {
+    const box = colliders[i];
+    const x0 = Math.floor(box.minX / bucketSize);
+    const x1 = Math.floor(box.maxX / bucketSize);
+    const z0 = Math.floor(box.minZ / bucketSize);
+    const z1 = Math.floor(box.maxZ / bucketSize);
+    for (let bx = x0; bx <= x1; bx += 1) {
+      for (let bz = z0; bz <= z1; bz += 1) {
+        const key = `${bx},${bz}`;
+        let list = buckets.get(key);
+        if (!list) {
+          list = [];
+          buckets.set(key, list);
+        }
+        list.push(box);
+      }
+    }
+  }
+
+  return function collidesAt(x, z, radius) {
+    const gx0 = Math.floor((x - radius) / bucketSize);
+    const gx1 = Math.floor((x + radius) / bucketSize);
+    const gz0 = Math.floor((z - radius) / bucketSize);
+    const gz1 = Math.floor((z + radius) / bucketSize);
+
+    for (let gx = gx0; gx <= gx1; gx += 1) {
+      for (let gz = gz0; gz <= gz1; gz += 1) {
+        const list = buckets.get(`${gx},${gz}`);
+        if (!list) continue;
+        for (let i = 0; i < list.length; i += 1) {
+          const box = list[i];
+          if (
+            x + radius > box.minX &&
+            x - radius < box.maxX &&
+            z + radius > box.minZ &&
+            z - radius < box.maxZ
+          ) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  };
+}
+
 // AI GEN - Bangun seluruh level 3D enclosed ke dalam scene lengkap dengan baking pencahayaan statis dan rig pintu keluar
 export async function buildRandomizedLevel(
   scene,
@@ -366,12 +415,16 @@ export async function buildRandomizedLevel(
     doorWallMesh.material = wallBakedMat;
   }
 
+  // AI MOD - Siapkan fungsi lookup tabrakan spasial O(1) agar pemain tidak memindai seluruh 380+ collider tiap frame
+  const collidesAt = buildSpatialColliderGrid(layout.colliders, config.cellSize);
+
   return {
     layout,
     levelGroup,
     exitDoorRig,
     // AI GEN - Lampu atap kini sudah di-bake ke lightmap statis sehingga tidak perlu update cahaya dinamis tiap frame
     update() {},
+    collidesAt,
     getColliders() {
       return layout.colliders;
     },

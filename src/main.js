@@ -75,15 +75,42 @@ async function startApp() {
 
   buildDemoScene(scene);
   mouseLook = setupFppMouseLook(camera, renderer.domElement, () => menu.isPlaying());
-  //ai Modify - Aktifkan gerak jalan pemain sambil cek collider tembok labirin, papan barikade, dan pintu horor
+  // AI MOD - Aktifkan gerak jalan pemain sambil cek collider spasial O(1) tembok labirin, papan barikade, dan pintu horor tanpa alokasi array tiap frame
   const updateMovement = setupFppMovement(
     camera,
-    () => {
-      const colliders = [];
-      if (levelSystem) colliders.push(...levelSystem.getColliders());
-      if (barricadeSystem) colliders.push(...barricadeSystem.getColliders());
-      if (doorSystem) colliders.push(...doorSystem.getColliders());
-      return colliders;
+    (x, z, radius) => {
+      if (levelSystem && levelSystem.collidesAt(x, z, radius)) {
+        return true;
+      }
+      if (barricadeSystem && z > -6.5 && z < -3.5 && x > -2.5 && x < 2.5) {
+        const bCols = barricadeSystem.getColliders();
+        for (let i = 0; i < bCols.length; i += 1) {
+          const box = bCols[i];
+          if (
+            x + radius > box.minX &&
+            x - radius < box.maxX &&
+            z + radius > box.minZ &&
+            z - radius < box.maxZ
+          ) {
+            return true;
+          }
+        }
+      }
+      if (doorSystem && x > 4.5 && z > -1 && z < 3) {
+        const dCols = doorSystem.getColliders();
+        for (let i = 0; i < dCols.length; i += 1) {
+          const box = dCols[i];
+          if (
+            x + radius > box.minX &&
+            x - radius < box.maxX &&
+            z + radius > box.minZ &&
+            z - radius < box.maxZ
+          ) {
+            return true;
+          }
+        }
+      }
+      return false;
     },
     () => (levelSystem ? levelSystem.getBounds() : null),
     () => menu.isPlaying()
