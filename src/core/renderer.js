@@ -29,8 +29,8 @@ export function createRenderer() {
   const renderer = new THREE.WebGPURenderer({ antialias: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  // AI FIX - Aktifkan shadowMap agar tembok dan pintu memblokir cahaya lampu sehingga tidak menembus tembok
-  renderer.shadowMap.enabled = true;
+  // AI FIX - Nonaktifkan shadowMap karena pencahayaan ruangan sudah di-bake ke lightmap sehingga bebas artefak dan stutter
+  renderer.shadowMap.enabled = false;
   document.body.appendChild(renderer.domElement);
   return renderer;
 }

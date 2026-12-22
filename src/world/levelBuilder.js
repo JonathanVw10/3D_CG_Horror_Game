@@ -1,26 +1,12 @@
-// AI GEN - Muat aset level_kit.glb dan susun level tertutup (lantai, atap, lampu acak, tembok, barikade, dan pintu keluar) berdasarkan hasil mazeGenerator
+// AI GEN - Muat aset level_kit.glb, bake pencahayaan lampu atap ke lightmap, dan gabungkan geometri statis agar ringan tanpa artefak bayangan
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { LEVEL_CONFIG } from '../config.js';
 import { generateLevelLayout } from './mazeGenerator.js';
+import { createLightmapBaker } from './lightmapBaker.js';
 
 const WALL_SEGMENT_SCALE_Z =
   (LEVEL_CONFIG.cellSize - LEVEL_CONFIG.wallThickness) / LEVEL_CONFIG.cellSize;
-const LAMP_SPOT_INTENSITY = 14.0;
-const LAMP_SPOT_RANGE = 10.5;
-// AI FIX - Batasi radius cahaya pantul atap (< 2.25m) agar hanya menerangi langit-langit sel lampu tanpa menembus tembok
-const LAMP_CEILING_FILL_INTENSITY = 1.4;
-const LAMP_CEILING_FILL_RANGE = 2.1;
-
-// AI FIX - Atur properti castShadow dan receiveShadow pada seluruh mesh dalam sebuah grup objek
-function configureShadows(obj, { cast = false, receive = true } = {}) {
-  obj.traverse((child) => {
-    if (child.isMesh) {
-      child.castShadow = cast;
-      child.receiveShadow = receive;
-    }
-  });
-}
 
 // AI GEN - Ambil referensi objek template dari level_kit.glb berdasarkan namanya
 function getTemplateMap(root) {
@@ -56,7 +42,149 @@ function placeWallObject(obj, wall) {
   }
 }
 
-// AI GEN - Bangun seluruh level 3D enclosed ke dalam scene dan siapkan rig pintu keluar serta sistem update lampu
+// AI GEN - Gabungkan beberapa instance template ke satu BufferGeometry statis beserta baking lightmap uv1
+function buildMergedBakedGeometry(entries, baker, visibleAxesFilter) {
+  const parts = [];
+  let totalVerts = 0;
+  let totalIndices = 0;
+
+  const worldMat = new THREE.Matrix4();
+  const instanceMat = new THREE.Matrix4();
+  const normalMat = new THREE.Matrix3();
+  const quat = new THREE.Quaternion();
+  const euler = new THREE.Euler();
+  const tmpPos = new THREE.Vector3();
+  const tmpNorm = new THREE.Vector3();
+
+  for (const entry of entries) {
+    const { templateObj, transforms, meshFilter } = entry;
+    templateObj.updateMatrixWorld(true);
+    const invRoot = templateObj.matrixWorld.clone().invert();
+    const relMatrix = new THREE.Matrix4();
+
+    const subMeshes = [];
+    templateObj.traverse((child) => {
+      if (!child.isMesh) return;
+      if (meshFilter && !meshFilter(child)) return;
+      relMatrix.multiplyMatrices(invRoot, child.matrixWorld);
+      subMeshes.push({
+        geometry: child.geometry,
+        relMatrix: relMatrix.clone(),
+      });
+    });
+
+    for (const sub of subMeshes) {
+      const geom = sub.geometry;
+      const posAttr = geom.attributes.position;
+      const normAttr = geom.attributes.normal;
+      const uvAttr = geom.attributes.uv;
+      const idxAttr = geom.index;
+
+      for (let tIdx = 0; tIdx < transforms.length; tIdx += 1) {
+        const t = transforms[tIdx];
+        euler.set(t.rx || 0, t.ry || 0, t.rz || 0);
+        quat.setFromEuler(euler);
+        worldMat.compose(
+          new THREE.Vector3(t.x, t.y, t.z),
+          quat,
+          new THREE.Vector3(t.sx ?? 1, t.sy ?? 1, t.sz ?? 1)
+        );
+        instanceMat.multiplyMatrices(worldMat, sub.relMatrix);
+        normalMat.getNormalMatrix(instanceMat);
+
+        const uv1 = baker
+          ? baker.bakeGeometryInstance(geom, instanceMat, visibleAxesFilter)
+          : null;
+
+        const vCount = posAttr.count;
+        const posOut = new Float32Array(vCount * 3);
+        const normOut = new Float32Array(vCount * 3);
+        const uvOut = new Float32Array(vCount * 2);
+
+        for (let i = 0; i < vCount; i += 1) {
+          tmpPos
+            .set(posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i))
+            .applyMatrix4(instanceMat);
+          posOut[i * 3] = tmpPos.x;
+          posOut[i * 3 + 1] = tmpPos.y;
+          posOut[i * 3 + 2] = tmpPos.z;
+
+          tmpNorm
+            .set(normAttr.getX(i), normAttr.getY(i), normAttr.getZ(i))
+            .applyMatrix3(normalMat)
+            .normalize();
+          normOut[i * 3] = tmpNorm.x;
+          normOut[i * 3 + 1] = tmpNorm.y;
+          normOut[i * 3 + 2] = tmpNorm.z;
+
+          uvOut[i * 2] = uvAttr ? uvAttr.getX(i) : 0;
+          uvOut[i * 2 + 1] = uvAttr ? uvAttr.getY(i) : 0;
+        }
+
+        const triIndices = [];
+        if (idxAttr) {
+          for (let i = 0; i < idxAttr.count; i += 1) {
+            triIndices.push(idxAttr.getX(i) + totalVerts);
+          }
+        } else {
+          for (let i = 0; i < vCount; i += 1) {
+            triIndices.push(i + totalVerts);
+          }
+        }
+
+        parts.push({ posOut, normOut, uvOut, uv1, triIndices });
+        totalVerts += vCount;
+        totalIndices += triIndices.length;
+      }
+    }
+  }
+
+  const merged = new THREE.BufferGeometry();
+  const allPos = new Float32Array(totalVerts * 3);
+  const allNorm = new Float32Array(totalVerts * 3);
+  const allUv = new Float32Array(totalVerts * 2);
+  const allUv1 = baker ? new Float32Array(totalVerts * 2) : null;
+  const allIdx = new Uint32Array(totalIndices);
+
+  let vOffset = 0;
+  let iOffset = 0;
+  for (const p of parts) {
+    allPos.set(p.posOut, vOffset * 3);
+    allNorm.set(p.normOut, vOffset * 3);
+    allUv.set(p.uvOut, vOffset * 2);
+    if (allUv1 && p.uv1) {
+      allUv1.set(p.uv1, vOffset * 2);
+    }
+    allIdx.set(p.triIndices, iOffset);
+    vOffset += p.posOut.length / 3;
+    iOffset += p.triIndices.length;
+  }
+
+  merged.setAttribute('position', new THREE.BufferAttribute(allPos, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(allNorm, 3));
+  merged.setAttribute('uv', new THREE.BufferAttribute(allUv, 2));
+  if (allUv1) {
+    merged.setAttribute('uv1', new THREE.BufferAttribute(allUv1, 2));
+  }
+  merged.setIndex(new THREE.BufferAttribute(allIdx, 1));
+  merged.computeBoundingSphere();
+
+  return merged;
+}
+
+// AI GEN - Buat material hasil cloning dengan lightmap ter-bake dan haluskan normalScale Wall_Paint
+function makeBakedMaterial(sourceMat, lightMapTex) {
+  const mat = sourceMat.clone();
+  mat.lightMap = lightMapTex;
+  // AI FIX - Atur intensitas lightMap ke level horor yang redup agar tembok di dekat lampu tidak silau putih
+  mat.lightMapIntensity = 1.15;
+  if (mat.name === 'Wall_Paint' && mat.normalScale) {
+    mat.normalScale.set(0.22, 0.22);
+  }
+  return mat;
+}
+
+// AI GEN - Bangun seluruh level 3D enclosed ke dalam scene lengkap dengan baking pencahayaan statis dan rig pintu keluar
 export async function buildRandomizedLevel(
   scene,
   { seed = Date.now(), config = LEVEL_CONFIG } = {}
@@ -64,148 +192,146 @@ export async function buildRandomizedLevel(
   const layout = generateLevelLayout(config, seed);
   const loader = new GLTFLoader();
   const gltf = await loader.loadAsync(config.kitPath);
+  gltf.scene.updateMatrixWorld(true);
   const templates = getTemplateMap(gltf.scene);
+  const baker = createLightmapBaker(layout);
 
   const levelGroup = new THREE.Group();
   levelGroup.name = 'GeneratedLevel';
   scene.add(levelGroup);
 
-  const lampSpots = [];
+  const floorTransforms = [];
+  const ceilingNormalTransforms = [];
+  const ceilingLampTransforms = [];
 
-  // AI GEN - Pasang lantai dan atap tertutup (atap normal atau atap lampu hasil randomizer)
   for (const cell of layout.cells) {
-    const floor = templates.Floor.clone(true);
-    floor.rotation.set(0, 0, 0);
-    floor.scale.set(1, 1, 1);
-    floor.position.set(cell.worldX - 2, 0, cell.worldZ + 2);
-    configureShadows(floor, { cast: false, receive: true });
-    levelGroup.add(floor);
-
-    const ceilingTemplate = cell.hasLamp
-      ? templates.Ceiling_Lamp
-      : templates.Ceiling_Normal;
-    const ceiling = ceilingTemplate.clone(true);
-    ceiling.rotation.set(0, 0, 0);
-    ceiling.scale.set(1, 1, 1);
-    ceiling.position.set(cell.worldX - 2, config.wallHeight, cell.worldZ + 2);
-    configureShadows(ceiling, { cast: false, receive: true });
-    levelGroup.add(ceiling);
-
+    floorTransforms.push({ x: cell.worldX - 2, y: 0, z: cell.worldZ + 2 });
+    const ceilingTransform = {
+      x: cell.worldX - 2,
+      y: config.wallHeight,
+      z: cell.worldZ + 2,
+    };
     if (cell.hasLamp) {
-      lampSpots.push({ x: cell.worldX, y: 3.82, z: cell.worldZ, distSq: 0 });
+      ceilingLampTransforms.push(ceilingTransform);
+    } else {
+      ceilingNormalTransforms.push(ceilingTransform);
     }
   }
 
-  // AI FIX - Ganti PointLight berjarak jauh dengan SpotLight ke bawah yang melempar bayangan agar cahaya lampu tidak menembus tembok ke ruangan sebelah
-  const maxLights = Math.min(
-    config.maxActiveLampLights || 6,
-    lampSpots.length
-  );
-  const lightPool = [];
-  for (let i = 0; i < maxLights; i += 1) {
-    const spotLight = new THREE.SpotLight(
-      0xffe6b3,
-      0,
-      LAMP_SPOT_RANGE,
-      Math.PI * 0.4,
-      0.55,
-      1.5
-    );
-    spotLight.castShadow = true;
-    spotLight.shadow.mapSize.set(512, 512);
-    spotLight.shadow.camera.near = 0.25;
-    spotLight.shadow.camera.far = LAMP_SPOT_RANGE;
-    spotLight.shadow.bias = -0.0005;
-    spotLight.shadow.normalBias = 0.02;
+  const cornerTransforms = layout.corners.map((corner) => ({
+    x: corner.x - 0.25,
+    y: 0,
+    z: corner.z + 0.25,
+  }));
 
-    const fillLight = new THREE.PointLight(
-      0xffe6b3,
-      0,
-      LAMP_CEILING_FILL_RANGE,
-      2.0
-    );
-
-    levelGroup.add(spotLight);
-    levelGroup.add(spotLight.target);
-    levelGroup.add(fillLight);
-    lightPool.push({ spotLight, fillLight });
-  }
-
-  function updateLampPool(playerPosition) {
-    if (!playerPosition || lightPool.length === 0) return;
-
-    for (let i = 0; i < lampSpots.length; i += 1) {
-      const spot = lampSpots[i];
-      const dx = spot.x - playerPosition.x;
-      const dz = spot.z - playerPosition.z;
-      spot.distSq = dx * dx + dz * dz;
-    }
-
-    lampSpots.sort((a, b) => a.distSq - b.distSq);
-
-    for (let i = 0; i < lightPool.length; i += 1) {
-      const spot = lampSpots[i];
-      const { spotLight, fillLight } = lightPool[i];
-
-      spotLight.position.set(spot.x, spot.y, spot.z);
-      spotLight.target.position.set(spot.x, 0, spot.z);
-      fillLight.position.set(spot.x, 3.55, spot.z);
-
-      const dist = Math.sqrt(spot.distSq);
-      // AI MOD - Redupkan intensitas perlahan di atas 16m agar pergantian lampu tidak terlihat patah
-      const fade =
-        dist <= 16 ? 1 : Math.max(0, 1 - (dist - 16) / 8);
-      spotLight.intensity = LAMP_SPOT_INTENSITY * fade;
-      fillLight.intensity = LAMP_CEILING_FILL_INTENSITY * fade;
-    }
-  }
-
-  updateLampPool(new THREE.Vector3(0, 1.6, 0));
-
-  // AI GEN - Pasang pilar sudut (Corner_Piece) untuk menutup rapat setiap pertemuan tembok
-  for (const corner of layout.corners) {
-    const piece = templates.Corner_Piece.clone(true);
-    piece.rotation.set(0, 0, 0);
-    piece.scale.set(1, 1, 1);
-    piece.position.set(corner.x - 0.25, 0, corner.z + 0.25);
-    configureShadows(piece, { cast: true, receive: true });
-    levelGroup.add(piece);
-  }
-
-  // AI GEN - Pasang tembok biasa, kusen pintu barikade, dan pintu keluar horor lengkap dengan 3 gemboknya
-  let exitDoorRig = null;
+  const wallTransforms = [];
+  const doorWalls = [];
 
   for (const wall of layout.walls) {
     if (wall.type === 'wall') {
-      const wallObj = templates.Wall.clone(true);
-      placeWallObject(wallObj, wall);
-      configureShadows(wallObj, { cast: true, receive: true });
-      levelGroup.add(wallObj);
-      continue;
+      wallTransforms.push(
+        wall.orientation === 'ns'
+          ? {
+              x: wall.x - 0.25,
+              y: 0,
+              z: wall.z + 1.75,
+              ry: 0,
+              sz: WALL_SEGMENT_SCALE_Z,
+            }
+          : {
+              x: wall.x - 1.75,
+              y: 0,
+              z: wall.z - 0.25,
+              ry: -Math.PI / 2,
+              sz: WALL_SEGMENT_SCALE_Z,
+            }
+      );
+    } else {
+      doorWalls.push(wall);
     }
+  }
 
+  // AI GEN - Bake uv1 untuk seluruh geometri statis lantai, atap, lampu atap, tembok, dan pilar sudut
+  const floorGeom = buildMergedBakedGeometry(
+    [{ templateObj: templates.Floor, transforms: floorTransforms }],
+    baker,
+    (axis) => axis === 'py'
+  );
+
+  const ceilingGeom = buildMergedBakedGeometry(
+    [
+      {
+        templateObj: templates.Ceiling_Normal,
+        transforms: ceilingNormalTransforms,
+      },
+      {
+        templateObj: templates.Ceiling_Lamp,
+        transforms: ceilingLampTransforms,
+        meshFilter: (m) => m.material?.name === 'Ceiling_Tile',
+      },
+    ],
+    baker,
+    (axis) => axis === 'ny'
+  );
+
+  const lampGlowGeom = buildMergedBakedGeometry(
+    [
+      {
+        templateObj: templates.Ceiling_Lamp,
+        transforms: ceilingLampTransforms,
+        meshFilter: (m) => m.material?.name === 'Lamp_Glow',
+      },
+    ],
+    null,
+    null
+  );
+
+  const wallAndCornersGeom = buildMergedBakedGeometry(
+    [
+      { templateObj: templates.Wall, transforms: wallTransforms },
+      { templateObj: templates.Corner_Piece, transforms: cornerTransforms },
+    ],
+    baker,
+    null
+  );
+
+  // AI GEN - Siapkan juga geometri Door_Wall (barikade & pintu keluar) sebelum tekstur lightmap di-finalize
+  const bakedDoorEntries = [];
+  let exitDoorRig = null;
+
+  for (const wall of doorWalls) {
+    const doorWallObj = templates.Door_Wall.clone(true);
     if (wall.type === 'barricade') {
-      const barricadeWallObj = templates.Door_Wall.clone(true);
-      const unusedDoor = barricadeWallObj.getObjectByName('Horror_Door');
+      const unusedDoor = doorWallObj.getObjectByName('Horror_Door');
       if (unusedDoor && unusedDoor.parent) {
         unusedDoor.parent.remove(unusedDoor);
       }
-      placeWallObject(barricadeWallObj, wall);
-      configureShadows(barricadeWallObj, { cast: true, receive: true });
-      levelGroup.add(barricadeWallObj);
-      continue;
+    }
+
+    placeWallObject(doorWallObj, wall);
+    levelGroup.add(doorWallObj);
+    doorWallObj.updateMatrixWorld(true);
+
+    const doorWallMesh = doorWallObj.isMesh
+      ? doorWallObj
+      : doorWallObj.getObjectByName('Door_Wall');
+    if (doorWallMesh && doorWallMesh.geometry) {
+      const clonedGeom = doorWallMesh.geometry.clone();
+      const uv1 = baker.bakeGeometryInstance(
+        clonedGeom,
+        doorWallMesh.matrixWorld,
+        (axis) => axis !== 'py'
+      );
+      clonedGeom.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+      doorWallMesh.geometry = clonedGeom;
+      bakedDoorEntries.push(doorWallMesh);
     }
 
     if (wall.type === 'exit_door') {
-      const exitWallObj = templates.Door_Wall.clone(true);
-      placeWallObject(exitWallObj, wall);
-      configureShadows(exitWallObj, { cast: true, receive: true });
-      levelGroup.add(exitWallObj);
-
-      const horrorDoor = exitWallObj.getObjectByName('Horror_Door');
+      const horrorDoor = doorWallObj.getObjectByName('Horror_Door');
       exitDoorRig = {
         wall,
-        wallObj: exitWallObj,
+        wallObj: doorWallObj,
         horrorDoor,
         padlocks: {
           Padlock_Silver: horrorDoor?.getObjectByName('Padlock_Silver') || null,
@@ -216,11 +342,36 @@ export async function buildRandomizedLevel(
     }
   }
 
+  // AI GEN - Finalisasi tekstur lightmap DataTexture terlebih dahulu lalu pasang pada material sebelum mesh ditambahkan ke scene
+  const lightMapTex = baker.finalizeTexture();
+
+  const floorBaseMat = templates.Floor.material;
+  const ceilingTileMat = templates.Ceiling_Normal.material;
+  const lampGlowMat =
+    templates.Ceiling_Lamp.children.find(
+      (c) => c.isMesh && c.material?.name === 'Lamp_Glow'
+    )?.material || templates.Ceiling_Lamp.children[1]?.material;
+  const wallBaseMat = templates.Wall.material;
+
+  const floorBakedMat = makeBakedMaterial(floorBaseMat, lightMapTex);
+  const ceilingBakedMat = makeBakedMaterial(ceilingTileMat, lightMapTex);
+  const wallBakedMat = makeBakedMaterial(wallBaseMat, lightMapTex);
+
+  levelGroup.add(new THREE.Mesh(floorGeom, floorBakedMat));
+  levelGroup.add(new THREE.Mesh(ceilingGeom, ceilingBakedMat));
+  levelGroup.add(new THREE.Mesh(lampGlowGeom, lampGlowMat));
+  levelGroup.add(new THREE.Mesh(wallAndCornersGeom, wallBakedMat));
+
+  for (const doorWallMesh of bakedDoorEntries) {
+    doorWallMesh.material = wallBakedMat;
+  }
+
   return {
     layout,
     levelGroup,
     exitDoorRig,
-    update: updateLampPool,
+    // AI GEN - Lampu atap kini sudah di-bake ke lightmap statis sehingga tidak perlu update cahaya dinamis tiap frame
+    update() {},
     getColliders() {
       return layout.colliders;
     },
